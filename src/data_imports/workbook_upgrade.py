@@ -11,6 +11,7 @@ from openpyxl.utils.cell import column_index_from_string, get_column_letter, ran
 from pydantic import BaseModel
 
 from data_imports.normalized_masterdata import TABLES
+from data_imports.workbook_assignments import primary_check_formula
 from data_imports.workbook_package import (
     NS,
     WorkbookPackage,
@@ -585,7 +586,7 @@ def _catalog(package: WorkbookPackage, config: Config) -> None:
     )
     for check in checks:
         if check.title == "Auftrag ohne primäre Betreuungsperson":
-            check.formula = "SUMPRODUCT((Aufträge!$A$4:$A$1999<>\"\")*(COUNTIF('Zuordnung MA'!$J$4:$J$2000,Aufträge!$A$4:$A$1999)=0))"
+            check.formula = primary_check_formula("Aufträge!$I$4:$I$1999", "'Zuordnung MA'!$J$4:$J$2000")
         if check.title == "Mitarbeiterzuordnung auf einen ausgelaufenen Auftrag":
             check.title = "Beendeter Auftrag oder Zuordnungszeitraum"
     for row, check in enumerate(checks, 4):

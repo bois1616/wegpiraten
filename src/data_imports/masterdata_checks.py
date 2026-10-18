@@ -49,8 +49,8 @@ def check_masterdata(conn: sqlite3.Connection, payer_ids: list[str], today: date
         "SELECT m.mandate_id,m.source_row,(SELECT count(*) FROM relation_mandate_emp r "
         "WHERE r.mandate_id=m.mandate_id AND r.role='P' AND "
         + assignment_window_sql()
-        + ") FROM mandate m WHERE m.mandate_id<>'SA'",
-        (current_day.isoformat(), current_day.isoformat()),
+        + ") FROM mandate m WHERE m.mandate_id<>'SA' AND (NULLIF(m.end_date,'') IS NULL OR date(m.end_date)>=date(?))",
+        (current_day.isoformat(), current_day.isoformat(), current_day.isoformat()),
     ):
         if count != 1:
             add(

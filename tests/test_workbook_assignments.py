@@ -1,0 +1,77 @@
+"""Beendete Aufträge brauchen in der Zuordnung MA keine primäre Betreuungsperson."""
+
+import sqlite3
+from datetime import date
+from pathlib import Path
+
+from openpyxl import Workbook, load_workbook
+from openpyxl.formatting.rule import FormulaRule
+from openpyxl.worksheet.table import Table
+
+from data_imports.masterdata_checks import check_masterdata
+from data_imports.workbook_assignments import PRIMARY_CHECK_TITLE, mark_ended_mandates_not_applicable
+from data_imports.workbook_package import WorkbookPackage
+
+
+def test_ended_mandates_show_not_applicable_without_warning(tmp_path: Path) -> None:
+    source = tmp_path / "source.xlsx"
+    workbook = Workbook()
+    assignments = workbook.active
+    assert assignments is not None
+    assignments.title = "Zuordnung MA"
+    assignments.append(["Beschreibung"])
+    assignments.append(["Auftrag", "Mitarbeiter", "Rolle", "Ende", "Prüfung", "Primär"])
+    assignments.append(["mandate_id", "employee_id", "role", "mandate_end", "role_check", "primary_mandate_id"])
+    assignments.append(["A1", "M1", "P", None, '=IF($A4="","",IF(1=0,"fehlt","ok"))', ""])
+    assignments.add_table(Table(displayName="relation_mandate_emp", ref="A3:F4"))
+    assignments.conditional_formatting.add("E4:E2000", FormulaRule(formula=['AND($E4<>"",$E4<>"ok")']))
+    mandates = workbook.create_sheet("Aufträge")
+    mandates.append(["Beschreibung"])
+    mandates.append(["Auftrag", "Beginn", "Ende"])
+    mandates.append(["mandate_id", "start_date", "end_date"])
+    mandates.append(["A1", None, None])
+    mandates.add_table(Table(displayName="mandate", ref="A3:C4"))
+    catalog = workbook.create_sheet("Prüfkatalog")
+    catalog["D5"] = PRIMARY_CHECK_TITLE
+    catalog["F5"] = "=0"
+    workbook.save(source)
+
+    package = WorkbookPackage(source)
+    assert mark_ended_mandates_not_applicable(package) == 1
+    assert mark_ended_mandates_not_applicable(package) == 0
+    destination = tmp_path / "patched.xlsx"
+    package.write(destination)
+
+    result = load_workbook(destination)
+    formula = result["Zuordnung MA"]["E4"].value
+    assert formula == '=IF($A4="","",IF(AND(ISNUMBER($D4),$D4<TODAY()),"n.a.",IF(1=0,"fehlt","ok")))'
+    rules = [rule.formula[0] for rng in result["Zuordnung MA"].conditional_formatting for rule in rng.rules]
+    assert rules == ['AND($E4<>"",$E4<>"ok",$E4<>"n.a.")']
+    assert "ISNUMBER(Aufträge!$C$4:$C$1999)" in result["Prüfkatalog"]["F5"].value
+    assert "'Zuordnung MA'!$F$4:$F$2000" in result["Prüfkatalog"]["F5"].value
+
+
+def test_import_does_not_require_primary_caregiver_for_ended_mandate() -> None:
+    conn = sqlite3.connect(":memory:")
+    conn.execute(
+        "CREATE TABLE mandate (mandate_id TEXT, source_row INT, end_date TEXT, payer_id TEXT, "
+        "service_requester_id TEXT, tenant_id TEXT, service_type_id TEXT, allocation TEXT, start_date TEXT)"
+    )
+    conn.execute(
+        "CREATE TABLE relation_mandate_emp (mandate_id TEXT, employee_id TEXT, role TEXT, valid_from TEXT, "
+        "valid_to TEXT, is_active INT, source_row INT)"
+    )
+    conn.execute(
+        "CREATE TABLE report (report_id, source_row, mandate_id, due_date, status, completed_date, report_form)"
+    )
+    conn.execute(
+        "CREATE TABLE mandate_person (mandate_id, person_id, source_row, start_date, end_date, is_leaving_reason_planned, leaving_reason, custom_leaving_reason, after_leave_situation)"
+    )
+    conn.execute("CREATE TABLE person (person_id, source_row, gender, uma_umf, spoken_language, canton_of_residence)")
+    conn.executemany(
+        "INSERT INTO mandate (mandate_id,source_row,end_date,payer_id,service_requester_id,tenant_id,service_type_id) "
+        "VALUES (?,?,?,'P','SR','T','ST')",
+        [("ENDED", 1, "2026-09-30"), ("OPEN", 2, None)],
+    )
+    findings = check_masterdata(conn, [], today=date(2026, 10, 18))
+    assert [(f.key, f.invariant) for f in findings if f.invariant == 41] == [("OPEN", 41)]
