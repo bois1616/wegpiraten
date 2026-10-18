@@ -627,3 +627,26 @@ def test_klientenuebersicht_grid_status_details_and_cli(imported: Config) -> Non
     config_path = str(Path(imported.structure.prj_root) / "config.yaml")
     assert runner.invoke(app, ["klientenuebersicht", "2026-10", "--config", config_path]).exit_code == 0
     assert runner.invoke(app, ["klientenuebersicht", "2026-13", "--config", config_path]).exit_code == 1
+
+
+def test_invoice_run_reports_only_findings_relevant_for_the_month(imported: Config) -> None:
+    """Ein beendeter Auftrag ohne aktuelle Betreuung wird rückwirkend ohne PRÜFEN abgerechnet."""
+    from invoices.modules.invoice_checks import check_invoice_run
+
+    TimeSheetsImporter(imported)
+    period = get_month_period("2026-09")
+    with sqlite3.connect(imported.get_db_path()) as conn:
+        conn.execute("DELETE FROM relation_mandate_emp")
+        conn.execute(
+            """INSERT INTO service_data (mandate_id,employee_id,service_date,service_type,direct_time,reporting_month)
+            VALUES ('A26091','E9999','2026-09-01','SPF',30,'2026-09')"""
+        )
+        assert check_invoice_run(conn, period, ["A26091"]) == {"A26091": []}
+        conn.execute("UPDATE mandate SET application_number='260101001',end_date='2026-08-31' WHERE mandate_id='A26093'")
+        conn.execute("UPDATE mandate SET start_date='2026-09-15' WHERE mandate_id='A26091'")
+        findings = check_invoice_run(conn, period, ["A26091", "A26093"])
+    assert [(f.invariant, f.message) for f in findings["A26091"]] == [
+        (None, "1 Leistung(en) ausserhalb der Auftragslaufzeit 15.09.2026 bis 30.09.2026"),
+        (48, "KJA-Geschäftsnummer 260101001 in diesem Rechnungslauf auch bei A26093"),
+    ]
+    assert [f.invariant for f in findings["A26093"]] == [48]

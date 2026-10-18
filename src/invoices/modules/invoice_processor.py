@@ -9,6 +9,7 @@ from jinja2 import Environment
 from loguru import logger
 from pandas._typing import Scalar
 
+from data_imports.masterdata_checks import CheckFinding
 from shared_modules.config import Config
 from shared_modules.entity import LegalPerson, PrivatePerson
 from shared_modules.internal_client import INTERNAL_SERVICE_TYPE_ID
@@ -23,6 +24,7 @@ from shared_modules.utils import (
 
 from .document_utils import DocumentUtils
 from .filters import FilterConfig, register_filters
+from .invoice_checks import check_invoice_run
 from .invoice_context import InvoiceContext
 from .invoice_factory import InvoiceFactory
 from .invoice_filter import InvoiceFilter
@@ -143,7 +145,6 @@ class InvoiceProcessor:
         SELECT
             sd.mandate_id AS client_id,
             c.index_person_id,
-            c.needs_review,
             sd.service_date,
             sd.travel_time,
             sd.direct_time,
@@ -248,6 +249,8 @@ class InvoiceProcessor:
             logger.warning("Keine service_data im Abrechnungsmonat gefunden.")
             return
         logger.info(f"{len(invoice_data)} Leistungsdatensätze geladen.")
+        with sqlite3.connect(self.config.get_db_path()) as conn:
+            run_findings = check_invoice_run(conn, period, invoice_data["client_id"].dropna().astype(str))
 
         service_provider_obj: LegalPerson = self.invoice_factory.provider
         logger.debug(f"Empfänger der Rechnungen: {service_provider_obj}")
@@ -308,21 +311,21 @@ class InvoiceProcessor:
                     logger.error("Fehlende client_id in service_data – überspringe Datensätze.")
                     continue
                 client_row = client_details.iloc[0]
+                findings = run_findings.setdefault(str(client_id), [])
+
+                def skip(message: str) -> None:
+                    findings.append(CheckFinding(table="mandate", key=str(client_id), source_row=None, message=message))
+                    logger.warning("Auftrag {}: {}", client_id, message)
+
                 if not client_row.get("index_person_id") or pd.isna(client_row.get("index_person_id")):
-                    logger.warning(
-                        "Auftrag {} ohne Indexkind: Rechnung ausgelassen, Stammdaten nacharbeiten.", client_id
-                    )
+                    skip("Kein Indexkind; Rechnung ausgelassen, Stammdaten nacharbeiten")
                     continue
                 normal_mask = ~client_details["notes"].apply(lambda v: "ohne berechnung" in str(v or "").lower())
                 if client_details.loc[normal_mask, "hourly_rate"].apply(lambda v: pd.isna(v) or not math.isfinite(float(v)) or float(v) < 0).any():
-                    logger.warning(
-                        "Auftrag {} ohne verwendbaren Tarif: Rechnung ausgelassen, Stammdaten nacharbeiten.", client_id
-                    )
+                    skip("Kein verwendbarer Tarif; Rechnung ausgelassen, Stammdaten nacharbeiten")
                     continue
                 if not client_row.get("payer_name") or pd.isna(client_row.get("payer_name")):
-                    logger.warning(
-                        "Auftrag {} ohne Kostenträger: Rechnung ausgelassen, Stammdaten nacharbeiten.", client_id
-                    )
+                    skip("Kein Kostenträger; Rechnung ausgelassen, Stammdaten nacharbeiten")
                     continue
 
                 # PrivatePerson wird mit typisierten Feldern aus der DataFrame-Zeile erstellt
@@ -512,7 +515,7 @@ class InvoiceProcessor:
                         "tenant_zip": safe_str(client_row.get("tenant_zip")),
                         "tenant_city": safe_str(client_row.get("tenant_city")),
                         "tenant_iban": safe_str(client_row.get("tenant_iban")),
-                        "needs_review": bool(client_row.get("needs_review")),
+                        "needs_review": bool(findings),
                         "mandate_id": str(client_id),
                         "index_person_id": safe_str(client_row.get("index_person_id")),
                         "client_name": client_name or safe_str(client_obj.name),
@@ -537,17 +540,16 @@ class InvoiceProcessor:
                         jinja_env=jinja_env,
                     )
                     application_number = safe_str(client_row.get("application_number"))
-                    if not application_number:
-                        # Ohne Antragsnummer kann KJA-FS beim Batch-Upload nicht automatisch abfüllen.
-                        application_number = "PRÜFEN"
+                    if findings:
                         logger.warning(
-                            "Klient {} ohne Antragsnummer – Dateiname erhält Platzhalter «PRÜFEN» "
-                            "und muss vor dem KJA-FS-Batch-Upload manuell geprüft werden.",
+                            "Auftrag {}: Rechnungsdatei als PRÜFEN markiert – {}",
                             client_id,
+                            "; ".join(f.message for f in findings),
                         )
-                    elif client_row.get("needs_review"):
+                    if not application_number:
+                        application_number = "PRÜFEN"
+                    elif findings:
                         application_number = f"PRÜFEN-{application_number}"
-                        logger.warning("Auftrag {} mit Datenbefunden: Rechnungsdatei als PRÜFEN markiert", client_id)
                     period_von = period.start.strftime("%Y%m%d")
                     period_bis = period.end.strftime("%Y%m%d")
                     file_stem = f"{invoice_id}_{period_von}_{period_bis}_{application_number}_{payer_obj.key}"
@@ -563,6 +565,11 @@ class InvoiceProcessor:
             with log_exceptions(f"Fehler beim Zusammenführen der PDFs für Kostenträger {payer_id}"):
                 merged_pdf = DocumentUtils.merge_pdfs(invoices_for_payer, payer_context, output_path=output_path)
                 logger.info(f"PDFs für Kostenträger {payer_id} zusammengeführt in {merged_pdf.name}")
+
+        run_report = output_path / "invoices_befunde.json"
+        reported = [f for findings in run_findings.values() for f in findings]
+        run_report.write_text("[" + ",\n".join(f.model_dump_json() for f in reported) + "]", encoding="utf-8")
+        logger.info("{} Befunde für diesen Rechnungslauf ({})", len(reported), run_report)
 
         with log_exceptions("Fehler beim Erstellen der Rechnungsübersicht"):
             summary_file = DocumentUtils.create_summary(

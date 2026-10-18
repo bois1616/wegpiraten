@@ -1,6 +1,5 @@
 """Importiert das neue Workbook in die wegwerfbare Arbeitsdatenbank."""
 
-import re
 import shutil
 import sqlite3
 from datetime import datetime
@@ -14,6 +13,7 @@ from openpyxl.utils.cell import range_boundaries
 from pydantic import BaseModel, ValidationError, create_model
 
 from data_imports.mandate_schema import create_mandate_view
+from data_imports.masterdata_checks import kja_number_problem
 from shared_modules.config import Config
 from shared_modules.internal_client import (
     INTERNAL_ALLOWED_DIRECT_EFFORT,
@@ -254,15 +254,11 @@ def import_normalized(config: Config, source: Path) -> int:
         ):
             if payer != "P1000" or not number:
                 continue
-            if not re.fullmatch(r"[0-9]{9}", number) or number[-3:] == "000":
-                finding("mandate", key, "KJA-Geschäftsnummer entspricht nicht yymmddnnn", row, 43)
+            problem = kja_number_problem(number)
+            if problem:
+                finding("mandate", key, problem[0], row, problem[1])
                 conn.execute("UPDATE mandate SET needs_review=1 WHERE mandate_id=?", (key,))
-            else:
-                try:
-                    datetime.strptime(number[:6], "%y%m%d")
-                except ValueError:
-                    finding("mandate", key, "Ungültiges Datum in KJA-Geschäftsnummer", row, 44)
-                    conn.execute("UPDATE mandate SET needs_review=1 WHERE mandate_id=?", (key,))
+            if not problem or problem[1] == 44:
                 if (
                     conn.execute(
                         "SELECT count(*) FROM mandate WHERE payer_id='P1000' AND application_number=?", (number,)

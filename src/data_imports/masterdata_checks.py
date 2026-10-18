@@ -2,7 +2,7 @@
 
 import re
 import sqlite3
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel
 
@@ -18,6 +18,17 @@ class CheckFinding(BaseModel):
     source_row: int | None
     message: str
     invariant: int | None = None
+
+
+def kja_number_problem(number: str) -> tuple[str, int] | None:
+    """Formfehler einer KJA-Geschäftsnummer (yymmddnnn) als Meldung und Invariante."""
+    if not re.fullmatch(r"[0-9]{9}", number) or number[-3:] == "000":
+        return "KJA-Geschäftsnummer entspricht nicht yymmddnnn", 43
+    try:
+        datetime.strptime(number[:6], "%y%m%d")
+    except ValueError:
+        return "Ungültiges Datum in KJA-Geschäftsnummer", 44
+    return None
 
 
 def check_masterdata(conn: sqlite3.Connection, payer_ids: list[str], today: date | None = None) -> list[CheckFinding]:
