@@ -160,3 +160,39 @@ def mark_ended_mandates_not_applicable(package: WorkbookPackage) -> int:
             )
     package.save_sheet("Prüfkatalog", catalog)
     return changed
+
+
+def freeze_assignment_end_dates(package: WorkbookPackage) -> int:
+    """Ersetzt eine nachträglich eingefügte Formel in «Gültig bis» durch ihre gespeicherten Werte."""
+    path, table = package.table(RELATION)
+    left, top, _, bottom = range_boundaries(table.get("ref", ""))
+    assert left and top and bottom
+    columns = table.findall("m:tableColumns/m:tableColumn", NS)
+    names = [column.get("name", "") for column in columns]
+    valid_from = get_column_letter(left + names.index("valid_from"))
+    valid_to = get_column_letter(left + names.index("valid_to"))
+    root = package.read_sheet("Zuordnung MA")
+    expand_shared_formulas(root)
+    cells = cell_map(root)
+    frozen = 0
+    for row in range(top + 1, bottom + 1):
+        cell = cells.get(f"{valid_to}{row}")
+        formula = cell.find(tag("f")) if cell is not None else None
+        if cell is None or formula is None:
+            continue
+        cell.remove(formula)
+        value = cell.find(tag("v"))
+        if cell.get("t") in ("str", "s") or value is None or not (value.text or "").strip():
+            if value is not None:
+                cell.remove(value)
+            cell.attrib.pop("t", None)
+        input_cell = cells.get(f"{valid_from}{row}")
+        if input_cell is not None and input_cell.get("s"):
+            cell.set("s", input_cell.get("s", ""))
+        frozen += 1
+    node = columns[names.index("valid_to")].find(tag("calculatedColumnFormula"))
+    if node is not None:
+        columns[names.index("valid_to")].remove(node)
+    package.put_table(path, table)
+    package.save_sheet("Zuordnung MA", root)
+    return frozen

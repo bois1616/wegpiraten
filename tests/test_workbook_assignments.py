@@ -1,7 +1,8 @@
 """Beendete Aufträge brauchen in der Zuordnung MA keine primäre Betreuungsperson."""
 
 import sqlite3
-from datetime import date
+from datetime import date, datetime
+from xml.etree import ElementTree as ET
 from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
@@ -9,8 +10,12 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.worksheet.table import Table
 
 from data_imports.masterdata_checks import check_masterdata
-from data_imports.workbook_assignments import PRIMARY_CHECK_TITLE, mark_ended_mandates_not_applicable
-from data_imports.workbook_package import WorkbookPackage
+from data_imports.workbook_assignments import (
+    PRIMARY_CHECK_TITLE,
+    freeze_assignment_end_dates,
+    mark_ended_mandates_not_applicable,
+)
+from data_imports.workbook_package import WorkbookPackage, tag
 
 
 def test_ended_mandates_show_not_applicable_without_warning(tmp_path: Path) -> None:
@@ -75,3 +80,32 @@ def test_import_does_not_require_primary_caregiver_for_ended_mandate() -> None:
     )
     findings = check_masterdata(conn, [], today=date(2026, 10, 18))
     assert [(f.key, f.invariant) for f in findings if f.invariant == 41] == [("OPEN", 41)]
+
+
+def test_assignment_end_formula_becomes_input_values(tmp_path: Path) -> None:
+    """Eine in «Gültig bis» eingefügte Formel wird zur Eingabe mit ihrem gespeicherten Wert."""
+    source = tmp_path / "source.xlsx"
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.title = "Zuordnung MA"
+    sheet.append(["Beschreibung"])
+    sheet.append(["Auftrag", "Ab", "Bis"])
+    sheet.append(["mandate_id", "valid_from", "valid_to"])
+    sheet.append(["A1", date(2026, 1, 1), "=DATE(2026,9,30)"])
+    sheet.append(["A2", date(2026, 2, 1), '=""'])
+    sheet.add_table(Table(displayName="relation_mandate_emp", ref="A3:C5"))
+    workbook.save(source)
+    package = WorkbookPackage(source)
+    root = package.read_sheet("Zuordnung MA")
+    for cell in root.iter():
+        if cell.get("r") == "C4":
+            ET.SubElement(cell, tag("v")).text = "46295"
+    package.save_sheet("Zuordnung MA", root)
+
+    assert freeze_assignment_end_dates(package) == 2
+    destination = tmp_path / "frozen.xlsx"
+    package.write(destination)
+    result = load_workbook(destination)["Zuordnung MA"]
+    assert result["C4"].value == datetime(2026, 9, 30)
+    assert result["C5"].value is None
