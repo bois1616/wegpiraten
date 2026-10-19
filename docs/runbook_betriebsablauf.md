@@ -128,7 +128,7 @@ Der Import ist Bestandteil jedes Neuaufbaus. Pfade kommen aus Config; die alten 
 
 Berichtsausgaben werden separat aus der importierten DB neu erzeugt:
 `make terminliste MONTH=2026-10` und `make klientenuebersicht MONTH=2026-10`.
-Beide nutzen die Zuständigkeit am Fälligkeitstag, soweit die Historie gepflegt ist.
+Beide nutzen die Zuständigkeit am Fälligkeitstag, soweit die Historie gepflegt ist. Ist ein Bericht nach dem Auftragsende fällig, gilt die Person mit Rolle P am letzten Auftragstag.
 Die Klientenübersicht ersetzt manuell fortgeschriebene Mitarbeiterblätter; Details
 stehen im [Datenpflege-Runbook](runbook_umstellung_datenmodell.md#klientenübersicht-neu-erzeugen).
 

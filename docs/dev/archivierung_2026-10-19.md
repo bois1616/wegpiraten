@@ -63,3 +63,13 @@ A one-off patch changed only the Berichte hint formulas: an interim report due a
 now names the successor ("Bericht auf den Folgeauftrag umhängen") or asks for status «entfällt».
 Final reports after the end only get the responsibility hint. Inputs are unchanged and the
 recalculated workbook has no formula errors. The import reports the same finding for interim reports.
+
+## Addendum: responsibility after the mandate end
+
+Stephan decided that a report due after the mandate end belongs to the person with role P on the
+last day of the mandate. Workbook: the Berichte column Zuständig (Nr) uses that day instead of the
+due date, applied by a one-off patch, and the descriptions in Berichte and Anleitung were updated.
+All 17 reports due after the mandate end now have a responsible person; 13 reports remain without
+one because no unique P applies on their due date. The previous baseline is archived as
+`import/wegpiraten_datenbank_vor_letzter_auftragstag.xlsx`. Python: `reports/report_data.py`
+applies the same rule to Terminlisten and the client overview.

@@ -29,7 +29,7 @@ _DESCRIPTIONS = {
     "Platzierungen": "Eine Zeile je bekanntem Aufenthalt eines Kindes in einer Einrichtung oder Pflegefamilie, mit Adresse, Kontakt und bekannten Datumsgrenzen. Frühere Aufenthalte behalten. Fehlende Angaben offenlassen; die Platzierung bestimmt weder Geschwistergruppe noch Sorgeberechtigung.",
     "Prüfkatalog": "Eine feste Zeile je Prüfung. Kundenkommentare und Bearbeitungsnotizen hier pflegen, damit sie beim Beheben anderer Befunde erhalten bleiben. Prüfungen zeigt die offenen Prüfungen; Fehlerliste zeigt die betroffenen Datensätze mit Zeilenlinks.",
     "Zuordnung MA": "Eine Zeile ordnet einem Auftrag einen Mitarbeiter mit Rolle P (primär) oder S zu. Gültig ab und Gültig bis begrenzen den Zeitraum; leere Grenzen sind offen. Bei einem Wechsel die alte Zeile beenden und eine neue anlegen. Historische Zeilen behalten. Diese Liste steuert Erfassungsbögen und Berichtszuständigkeit.",
-    "Berichte": "Eine Zeile je fälligem oder erledigtem Bericht zu einem Auftrag. Auftrag, Berichtsform, Fälligkeit und Status erfassen. Zuständig ist die Person mit Rolle P aus Zuordnung MA am Fälligkeitstag. Berichtsrhythmus und Intervall am Auftrag erzeugen keine Termine; Termine hier einzeln pflegen.",
+    "Berichte": "Eine Zeile je fälligem oder erledigtem Bericht zu einem Auftrag. Auftrag, Berichtsform, Fälligkeit und Status erfassen. Zuständig ist die Person mit Rolle P aus Zuordnung MA am Fälligkeitstag, bei Fälligkeit nach dem Auftragsende am letzten Auftragstag. Berichtsrhythmus und Intervall am Auftrag erzeugen keine Termine; Termine hier einzeln pflegen.",
 }
 _REFERENCE = re.compile(r"(?P<a>\$?[A-Z]{1,3})(?P<row>\$?\d+)?(?::(?P<b>\$?[A-Z]{1,3})(?P<last>\$?\d+)?)?$")
 

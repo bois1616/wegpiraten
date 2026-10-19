@@ -189,3 +189,34 @@ def test_interim_report_after_mandate_end_points_to_successor() -> None:
         "R1": "Fällig nach dem Ende von OLD; Bericht auf Folgeauftrag NEW umhängen",
         "R2": "Fällig nach dem Ende von END, kein Folgeauftrag: Status «entfällt» oder Folgeauftrag erfassen",
     }
+
+
+def test_report_after_mandate_end_belongs_to_primary_on_last_day() -> None:
+    from reports.report_data import AssignmentPeriod, ReportAppointment, _assign
+
+    fields = dict.fromkeys(ReportAppointment.model_fields)
+    fields.update(
+        report_id="R1",
+        mandate_id="A1",
+        due_date=date(2026, 10, 31),
+        end_date=date(2026, 9, 30),
+        existing_mandate="A1",
+    )
+    for key in ("primary_count", "assignment_basis", "employee_id", "assignment_error"):
+        fields.pop(key)
+    report = ReportAppointment.model_validate(fields)
+    periods = [
+        AssignmentPeriod(
+            assignment_id="1",
+            mandate_id="A1",
+            employee_id="M1",
+            role="P",
+            valid_from="2026-01-01",
+            valid_to="2026-09-30",
+        ),
+        AssignmentPeriod(
+            assignment_id="2", mandate_id="A1", employee_id="M2", role="P", valid_from="2026-10-01", valid_to=None
+        ),
+    ]
+    _assign(report, periods)
+    assert (report.employee_id, report.assignment_basis) == ("M1", "Zuordnung MA am letzten Auftragstag")

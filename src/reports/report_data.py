@@ -1,4 +1,4 @@
-"""Gemeinsame Berichtsdaten und Zuständigkeit am Fälligkeitstag."""
+"""Gemeinsame Berichtsdaten; zuständig ist P am Fälligkeitstag, nach Auftragsende am letzten Auftragstag."""
 
 import sqlite3
 from datetime import date
@@ -122,12 +122,13 @@ def _assign(report: ReportAppointment, periods: list[AssignmentPeriod]) -> None:
         report.assignment_error = "Fälligkeit fehlt oder ist ungültig"
         return
     matches: list[str] = []
+    after_end = report.end_date is not None and report.due_date > report.end_date
+    day = report.end_date if after_end and report.end_date else report.due_date
+    label = "am letzten Auftragstag" if after_end else "am Fälligkeitstag"
     if periods:
         dated = any(p.valid_from or p.valid_to for p in periods)
         report.assignment_basis = (
-            "Zuordnung MA am Fälligkeitstag"
-            if dated
-            else "Zuordnung MA ohne Datumsgrenzen; historische Zuständigkeit unbekannt"
+            f"Zuordnung MA {label}" if dated else "Zuordnung MA ohne Datumsgrenzen; historische Zuständigkeit unbekannt"
         )
         for period in periods:
             start, end = parse_db_date(period.valid_from), parse_db_date(period.valid_to)
@@ -139,7 +140,7 @@ def _assign(report: ReportAppointment, periods: list[AssignmentPeriod]) -> None:
             ):
                 report.assignment_error = f"Ungültiger Zuständigkeitszeitraum {period.assignment_id}"
                 return
-            if period.role == "P" and (not start or start <= report.due_date) and (not end or report.due_date <= end):
+            if period.role == "P" and (not start or start <= day) and (not end or day <= end):
                 if not period.employee_id:
                     report.assignment_error = f"Mitarbeiter fehlt im Zuständigkeitszeitraum {period.assignment_id}"
                     return
@@ -148,9 +149,9 @@ def _assign(report: ReportAppointment, periods: list[AssignmentPeriod]) -> None:
         report.assignment_basis = "Keine Zuordnung MA"
     report.primary_count = len(matches)
     if not matches:
-        report.assignment_error = "keine Person mit Rolle P" + (" am Fälligkeitstag" if periods else "")
+        report.assignment_error = "keine Person mit Rolle P" + (f" {label}" if periods else "")
     elif len(matches) > 1:
-        report.assignment_error = "mehrere Personen mit Rolle P" + (" am Fälligkeitstag" if periods else "")
+        report.assignment_error = "mehrere Personen mit Rolle P" + (f" {label}" if periods else "")
     else:
         report.employee_id = matches[0]
 

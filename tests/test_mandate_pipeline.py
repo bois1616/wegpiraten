@@ -353,9 +353,13 @@ def test_report_history_import_and_due_day_assignment(imported: Config) -> None:
             "R9010": "E9001",
             "R9011": "E9002",
             "R9012": "E9002",
-            "R9013": "E9003",
+            # A26092 endet am 31.12.2026: nach dem Auftragsende gilt P am letzten Auftragstag.
+            "R9013": "E9002",
         }
-        assert all("Fälligkeitstag" in r.assignment_basis for r in reports)
+        assert all(
+            ("letzten Auftragstag" if r.report_id == "R9013" else "Fälligkeitstag") in r.assignment_basis
+            for r in reports
+        )
         count_before = conn.execute("SELECT count(*) FROM report").fetchone()[0]
     files = create_terminlisten(imported, "2026-10")
     own = next(path for path in files if "E9002" in path.name)
@@ -367,8 +371,7 @@ def test_report_history_import_and_due_day_assignment(imported: Config) -> None:
     sheets = [sheet for sheet in overview if sheet.title.startswith("E900")]
     assigned = next(sheet for sheet in sheets if "E9002" in sheet["A2"].value)
     assert "R9001" in assigned["X6"].value
-    successor = next(sheet for sheet in sheets if "E9003" in sheet["A2"].value)
-    assert "R9013" in successor["AA6"].value
+    assert "R9013" in assigned["AA6"].value
     overview.close()
     with sqlite3.connect(imported.get_db_path()) as conn:
         assert conn.execute("SELECT count(*) FROM report").fetchone()[0] == count_before

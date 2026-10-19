@@ -126,7 +126,7 @@ def _legend(workbook: Workbook, month: str, year: int) -> None:
         ),
         (
             "Zuständigkeit",
-            "Rolle P am Fälligkeitstag aus Zuständigkeitsverlauf. Ohne Historie: aktuelle P-Zuordnung, historische Zuständigkeit unbekannt. Lücken/Mehrfach-P erscheinen als Befund.",
+            "Rolle P am Fälligkeitstag aus Zuständigkeitsverlauf, nach Auftragsende am letzten Auftragstag. Ohne Historie: aktuelle P-Zuordnung, historische Zuständigkeit unbekannt. Lücken/Mehrfach-P erscheinen als Befund.",
         ),
         ("Bericht", "Rot"),
         ("Zwischenbericht", "Orange"),
