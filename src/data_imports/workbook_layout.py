@@ -93,6 +93,19 @@ def group_input_columns(package: WorkbookPackage) -> dict[str, dict[int, int]]:
         mapping = {old: new for new, old in enumerate(inputs + displays, left)}
         if any(old != new for old, new in mapping.items()):
             mappings[title] = mapping
+    apply_column_mappings(package, mappings, roots, tables)
+    return mappings
+
+
+def apply_column_mappings(
+    package: WorkbookPackage,
+    mappings: dict[str, dict[int, int]],
+    roots: dict[str, ET.Element] | None = None,
+    tables: dict[str, tuple[str, ET.Element]] | None = None,
+) -> None:
+    """Verschiebt Spalten samt Formeln, Listen, Formatierungsbereichen und Tabellendefinitionen."""
+    roots = roots or {title: package.read_sheet(title) for title in package.sheets}
+    tables = tables or {title: package.table(name) for title, name in _TABLES.items() if title in mappings}
     for title, root in roots.items():
         expand_shared_formulas(root)
         for formula in root.iter():
@@ -160,7 +173,6 @@ def group_input_columns(package: WorkbookPackage) -> dict[str, dict[int, int]]:
         title = list(package.sheets)[int(name.get("localSheetId", "0"))] if name.get("localSheetId") else ""
         if name.text:
             name.text = remap_formula(name.text, title, mappings)
-    return mappings
 
 
 def describe_sheets(package: WorkbookPackage) -> None:

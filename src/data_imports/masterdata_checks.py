@@ -50,9 +50,20 @@ def check_masterdata(
             f"SELECT mandate_id,source_row FROM mandate WHERE mandate_id<>'SA' AND COALESCE({field},'')=''"
         ):
             add("mandate", key, row, f"Pflichtverweis {field} fehlt")
+    # TS=FALSCH heisst ausgeschieden: solche Zuordnungen zählen heute nicht mehr als Betreuung.
+    inactive = "r.employee_id IN (SELECT emp_id FROM employees WHERE ts=0)" if "employees" in tables else "0"
+    for key, row in conn.execute(
+        "SELECT r.mandate_id || '/' || r.employee_id,r.source_row FROM relation_mandate_emp r "
+        "JOIN mandate m ON m.mandate_id=r.mandate_id "
+        f"WHERE {inactive} AND COALESCE(r.is_active,1)=1 "
+        "AND (NULLIF(r.valid_to,'') IS NULL OR date(r.valid_to)>=date(?)) "
+        "AND (NULLIF(m.end_date,'') IS NULL OR date(m.end_date)>=date(?))",
+        (current_day.isoformat(), current_day.isoformat()),
+    ):
+        add("relation_mandate_emp", key, row, "Mitarbeiter inaktiv (TS=FALSCH): Zuordnung beenden und neu zuordnen")
     for key, row, count in conn.execute(
         "SELECT m.mandate_id,m.source_row,(SELECT count(*) FROM relation_mandate_emp r "
-        "WHERE r.mandate_id=m.mandate_id AND r.role='P' AND "
+        f"WHERE r.mandate_id=m.mandate_id AND r.role='P' AND NOT {inactive} AND "
         + assignment_window_sql()
         + ") FROM mandate m WHERE m.mandate_id<>'SA' AND (NULLIF(m.end_date,'') IS NULL OR date(m.end_date)>=date(?))",
         (current_day.isoformat(), current_day.isoformat(), current_day.isoformat()),

@@ -7,8 +7,8 @@ from data_imports.workbook_package import NS, WorkbookPackage, expand_shared_for
 
 EXCLUDED_SERVICE_TYPES = "non_reportable_service_types"
 _PAYER_SCOPE = re.compile(
-    r"COUNTIF\(reportable_payers,IFERROR\(INDEX\(Aufträge!\$E\$4:\$E\$1999,"
-    r'MATCH\(([^,]+),Aufträge!\$A\$4:\$A\$1999,0\)\),""\)\)>0'
+    r"COUNTIF\(reportable_payers,IFERROR\(INDEX\(Aufträge!\$E\$4:\$E\$\d+,"
+    r'MATCH\(([^,]+),Aufträge!\$A\$4:\$A\$\d+,0\)\),""\)\)>0'
 )
 
 
@@ -16,7 +16,7 @@ def service_scope(key: str) -> str:
     """Wahr, wenn die Leistungsart des Auftrags nicht von der Meldepflicht ausgenommen ist."""
     return (
         f"COUNTIF({EXCLUDED_SERVICE_TYPES},IFERROR(INDEX(service_types[code],"
-        f"MATCH(INDEX(Aufträge!$B$4:$B$1999,MATCH({key},Aufträge!$A$4:$A$1999,0)),"
+        f"MATCH(INDEX(mandate[service_type_id],MATCH({key},mandate[mandate_id],0)),"
         'service_types[service_type_id],0)),""))=0'
     )
 
