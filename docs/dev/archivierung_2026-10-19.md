@@ -53,3 +53,13 @@ database `data/wegpiraten.sqlite3` are operational data and stay in place.
   - Invoice-run findings.
 
 Validation: `nox` lint/typecheck pass; 72 tests pass after removing the archived test.
+
+## Addendum: reports after the mandate end
+
+Stephan found interim reports booked on ended mandates that have a successor (R096: A23005 ended
+30.09.2026, report due 15.02.2027, successor A26052). The baseline then had Betreuungen extended to
+row 1000 (Excel, 13:31; archived as `import/wegpiraten_datenbank_vor_folgeauftrag_hinweis_1331.xlsx`).
+A one-off patch changed only the Berichte hint formulas: an interim report due after the mandate end
+now names the successor ("Bericht auf den Folgeauftrag umhängen") or asks for status «entfällt».
+Final reports after the end only get the responsibility hint. Inputs are unchanged and the
+recalculated workbook has no formula errors. The import reports the same finding for interim reports.

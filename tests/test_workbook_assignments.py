@@ -60,7 +60,8 @@ def test_import_does_not_require_primary_caregiver_for_ended_mandate() -> None:
     conn = sqlite3.connect(":memory:")
     conn.execute(
         "CREATE TABLE mandate (mandate_id TEXT, source_row INT, end_date TEXT, payer_id TEXT, "
-        "service_requester_id TEXT, tenant_id TEXT, service_type_id TEXT, allocation TEXT, start_date TEXT)"
+        "service_requester_id TEXT, tenant_id TEXT, service_type_id TEXT, allocation TEXT, start_date TEXT, "
+        "predecessor_mandate_id TEXT)"
     )
     conn.execute(
         "CREATE TABLE relation_mandate_emp (mandate_id TEXT, employee_id TEXT, role TEXT, valid_from TEXT, "
@@ -118,7 +119,8 @@ def test_kob_is_not_reportable_even_for_reportable_payer() -> None:
     conn = sqlite3.connect(":memory:")
     conn.execute(
         "CREATE TABLE mandate (mandate_id TEXT, source_row INT, end_date TEXT, payer_id TEXT, "
-        "service_requester_id TEXT, tenant_id TEXT, service_type_id TEXT, allocation TEXT, start_date TEXT)"
+        "service_requester_id TEXT, tenant_id TEXT, service_type_id TEXT, allocation TEXT, start_date TEXT, "
+        "predecessor_mandate_id TEXT)"
     )
     conn.execute(
         "CREATE TABLE mandate_person (mandate_id, person_id, source_row, start_date, end_date, "
@@ -151,3 +153,39 @@ def test_kob_is_not_reportable_even_for_reportable_payer() -> None:
     assert restrict_reportable_scope(restricted) == restricted
     counted = 'SUMPRODUCT((COUNTIF(reportable_payers,IFERROR(INDEX(Aufträge!$E$4:$E$1999,MATCH(Betreuungen!$A$4:$A$1998,Aufträge!$A$4:$A$1999,0)),""))>0))'
     assert ">0)*(COUNTIF(non_reportable_service_types" in restrict_reportable_scope(counted)
+
+
+def test_interim_report_after_mandate_end_points_to_successor() -> None:
+    conn = sqlite3.connect(":memory:")
+    conn.execute(
+        "CREATE TABLE mandate (mandate_id TEXT, source_row INT, end_date TEXT, payer_id TEXT, "
+        "service_requester_id TEXT, tenant_id TEXT, service_type_id TEXT, allocation TEXT, start_date TEXT, "
+        "predecessor_mandate_id TEXT)"
+    )
+    for ddl in (
+        "relation_mandate_emp (mandate_id, employee_id, role, valid_from, valid_to, is_active, source_row)",
+        "service_types (service_type_id, code)",
+        "report (report_id, source_row, mandate_id, due_date, status, completed_date, report_form)",
+        "mandate_person (mandate_id, person_id, source_row, start_date, end_date, is_leaving_reason_planned, "
+        "leaving_reason, custom_leaving_reason, after_leave_situation)",
+        "person (person_id, source_row, gender, uma_umf, spoken_language, canton_of_residence)",
+    ):
+        conn.execute(f"CREATE TABLE {ddl}")
+    conn.executemany(
+        "INSERT INTO mandate (mandate_id,end_date,predecessor_mandate_id,payer_id,service_requester_id,tenant_id,"
+        "service_type_id) VALUES (?,?,?,'P','SR','T','ST')",
+        [("OLD", "2026-09-30", None), ("NEW", "2027-09-30", "OLD"), ("END", "2026-09-30", None)],
+    )
+    conn.executemany(
+        "INSERT INTO report (report_id,mandate_id,due_date,status,report_form) VALUES (?,?,?,'offen',?)",
+        [
+            ("R1", "OLD", "2027-02-15", "Zwischenbericht"),
+            ("R2", "END", "2027-02-15", "Zwischenbericht"),
+            ("R3", "END", "2026-10-31", "Abschlussbericht"),
+        ],
+    )
+    messages = {f.key: f.message for f in check_masterdata(conn, [], date(2026, 10, 19)) if "Fällig nach" in f.message}
+    assert messages == {
+        "R1": "Fällig nach dem Ende von OLD; Bericht auf Folgeauftrag NEW umhängen",
+        "R2": "Fällig nach dem Ende von END, kein Folgeauftrag: Status «entfällt» oder Folgeauftrag erfassen",
+    }

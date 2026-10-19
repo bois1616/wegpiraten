@@ -95,6 +95,22 @@ def check_masterdata(
             add("report", key, row, "Abschlussbericht auf einem Auftrag mit Nachfolger", 49)
         if status and status not in ("offen", "erledigt", "entfällt"):
             add("report", key, row, "Berichtsstatus weicht von der Werteliste ab")
+    for key, row, mandate, due, end, successor in conn.execute(
+        "SELECT r.report_id,r.source_row,r.mandate_id,r.due_date,m.end_date,"
+        "(SELECT n.mandate_id FROM mandate n WHERE n.predecessor_mandate_id=r.mandate_id) "
+        "FROM report r JOIN mandate m ON m.mandate_id=r.mandate_id "
+        "WHERE COALESCE(r.report_form,'')<>'Abschlussbericht' AND COALESCE(r.status,'')<>'entfällt'"
+    ):
+        due_date, end_date = parse_db_date(due), parse_db_date(end)
+        if due_date and end_date and due_date > end_date:
+            add(
+                "report",
+                key,
+                row,
+                f"Fällig nach dem Ende von {mandate}; Bericht auf Folgeauftrag {successor} umhängen"
+                if successor
+                else f"Fällig nach dem Ende von {mandate}, kein Folgeauftrag: Status «entfällt» oder Folgeauftrag erfassen",
+            )
     for key, row, payer, code, end, planned, reason, custom in conn.execute(
         "SELECT b.mandate_id || '/' || b.person_id,b.source_row,m.payer_id,st.code,b.end_date,b.is_leaving_reason_planned,b.leaving_reason,b.custom_leaving_reason "
         "FROM mandate_person b LEFT JOIN mandate m ON m.mandate_id=b.mandate_id "
