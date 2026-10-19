@@ -10,6 +10,8 @@ einzige Ort, der den aktuellen Stand trägt; die Einträge darunter sind die Beg
 
 The handover continues in English from 2026-10-10; historical entries below keep their language.
 
+- **Faker acceptance workbook 2026-10-12:** separate ignored output/faker_test_2026-10/wegpiraten_datenbank_faker.xlsx, based on the current 21-sheet input-grouped/direct-comment template. Seed 20261012, 29 documented domain scenarios, 26 mandates/25 children. Customer rows, legacy data, cached values, shared strings, comments, pictures and document metadata removed; dropdown/formula structure retained. Generator tools/create_fake_masterdata.py, Faker dev/test dependency and two reproducibility/domain tests. Own isolated config/DB only. Customer source and production SQLite unchanged.
+
 - **Branch:** `feature/datamodel-v2`; fallback branch/tag `backup/pre-datamodel-v2` / `pre-datamodel-v2` at `e960512`. No push or merge in this session.
 - **Deadline:** workbook handover by late October; October invoices with the new schema in early November.
 - **Completed:** common schema and consumer switch DM-10–15, DM-20–23, DM-30–33, DM-40/42/43. `v_mandate`, SA sentinel, per-row legacy mapping, new timesheets, invoices and reports implemented. Specification: `dm12_dm15_dm22_implementierung.md`.
@@ -49,6 +51,27 @@ Regeln:
   sie schon als Beispiel führt.
 
 ## 2026-10-12
+
+- **Faker workbook for manual acceptance** `[Codex / GPT-6]`
+  (Status: locally verified; Windows acceptance separate): Stephan requested a
+  synthetic file matching the current source structure. Added reproducible de_CH
+  Faker names/addresses with TEST labels, non-routable contact placeholders and
+  example.invalid mail addresses. Twenty-nine scenarios cover normal/sibling,
+  parallel/successor mandates, P boundaries/gaps/overlap/return/support, TS off,
+  mandate periods, private payers, planned/unplanned exits, explicit reports,
+  statuses/dates/duplicates, missing references, shared adults and placements.
+  Entirely replaced imported inputs, removed old formula caches/global strings,
+  legacy rows, comments/media/doc properties and old cloud-path parameters. Native
+  21-sheet/table/formula structure and direct check-comment workflow retained.
+  Template TRUE()/FALSE() checkbox formulas required explicit input classification;
+  they are replaced by generated booleans, not mistaken for display formulas.
+  Imported 195 records, 37/38 reports (intentional duplicate skipped); eight employee
+  lists and overview generated, 17 unique monthly timesheet pairs. Verified three
+  responsibility boundaries, overlap/gap findings, TS-off exclusion, return-pair
+  deduplication and zero interval-generated reports. General review: 0 technical
+  defects / 16 intentional data findings; LibreOffice: 0 formula errors. All 21
+  sheets rendered in a reduced display-only preview; input presentation normalised.
+  Validation: 67 tests and nox pass. Customer template/live DB remain unchanged.
 
 - **Direct comments and visible completed checks** `[Codex / GPT-6]`
   (Status: locally verified; Windows acceptance pending): Stephan rejected the

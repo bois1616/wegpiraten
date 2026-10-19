@@ -80,7 +80,7 @@ def typecheck_fast(session: nox.Session) -> None:
 @nox.session(python=PYTHON_VERSION)
 def test(session: nox.Session) -> None:
     """Führt Unit-Tests mit pytest durch."""
-    session.install("pytest>=8.0", ".")
+    session.install("pytest>=8.0", "Faker>=40.0", ".")
     session.run("pytest", "tests/", "--tb=short", env={"PYTHONPATH": "src"})
 
 
