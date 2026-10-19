@@ -31,7 +31,12 @@ def kja_number_problem(number: str) -> tuple[str, int] | None:
     return None
 
 
-def check_masterdata(conn: sqlite3.Connection, payer_ids: list[str], today: date | None = None) -> list[CheckFinding]:
+def check_masterdata(
+    conn: sqlite3.Connection,
+    payer_ids: list[str],
+    today: date | None = None,
+    excluded_service_codes: list[str] | None = None,
+) -> list[CheckFinding]:
     """Prüft fachliche Zusatzdaten als Hinweise; ändert keine Eingaben."""
     current_day = today or date.today()
     tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -79,10 +84,12 @@ def check_masterdata(conn: sqlite3.Connection, payer_ids: list[str], today: date
             add("report", key, row, "Abschlussbericht auf einem Auftrag mit Nachfolger", 49)
         if status and status not in ("offen", "erledigt", "entfällt"):
             add("report", key, row, "Berichtsstatus weicht von der Werteliste ab")
-    for key, row, payer, end, planned, reason, custom in conn.execute(
-        "SELECT b.mandate_id || '/' || b.person_id,b.source_row,m.payer_id,b.end_date,b.is_leaving_reason_planned,b.leaving_reason,b.custom_leaving_reason FROM mandate_person b LEFT JOIN mandate m ON m.mandate_id=b.mandate_id"
+    for key, row, payer, code, end, planned, reason, custom in conn.execute(
+        "SELECT b.mandate_id || '/' || b.person_id,b.source_row,m.payer_id,st.code,b.end_date,b.is_leaving_reason_planned,b.leaving_reason,b.custom_leaving_reason "
+        "FROM mandate_person b LEFT JOIN mandate m ON m.mandate_id=b.mandate_id "
+        "LEFT JOIN service_types st ON st.service_type_id=m.service_type_id"
     ):
-        if payer not in payer_ids or not end:
+        if payer not in payer_ids or code in (excluded_service_codes or []) or not end:
             continue
         if planned not in ("Ja", "Nein"):
             add("mandate_person", key, row, "Austritt geplant: Ja/Nein fehlt oder ist ungültig")

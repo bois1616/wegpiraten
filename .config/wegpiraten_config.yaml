@@ -88,6 +88,7 @@ service_provider:
 
 reporting:
   accordix_payer_ids: [P1000]
+  accordix_excluded_service_codes: [KOB]
 
 entities:
   employee:

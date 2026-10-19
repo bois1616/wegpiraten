@@ -73,6 +73,7 @@ def test_import_does_not_require_primary_caregiver_for_ended_mandate() -> None:
         "CREATE TABLE mandate_person (mandate_id, person_id, source_row, start_date, end_date, is_leaving_reason_planned, leaving_reason, custom_leaving_reason, after_leave_situation)"
     )
     conn.execute("CREATE TABLE person (person_id, source_row, gender, uma_umf, spoken_language, canton_of_residence)")
+    conn.execute("CREATE TABLE service_types (service_type_id, code)")
     conn.executemany(
         "INSERT INTO mandate (mandate_id,source_row,end_date,payer_id,service_requester_id,tenant_id,service_type_id) "
         "VALUES (?,?,?,'P','SR','T','ST')",
@@ -109,3 +110,44 @@ def test_assignment_end_formula_becomes_input_values(tmp_path: Path) -> None:
     result = load_workbook(destination)["Zuordnung MA"]
     assert result["C4"].value == datetime(2026, 9, 30)
     assert result["C5"].value is None
+
+
+def test_kob_is_not_reportable_even_for_reportable_payer() -> None:
+    from data_imports.workbook_reporting_scope import EXCLUDED_SERVICE_TYPES, restrict_reportable_scope
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute(
+        "CREATE TABLE mandate (mandate_id TEXT, source_row INT, end_date TEXT, payer_id TEXT, "
+        "service_requester_id TEXT, tenant_id TEXT, service_type_id TEXT, allocation TEXT, start_date TEXT)"
+    )
+    conn.execute(
+        "CREATE TABLE mandate_person (mandate_id, person_id, source_row, start_date, end_date, "
+        "is_leaving_reason_planned, leaving_reason, custom_leaving_reason, after_leave_situation)"
+    )
+    conn.execute("CREATE TABLE service_types (service_type_id, code)")
+    conn.execute(
+        "CREATE TABLE report (report_id, source_row, mandate_id, due_date, status, completed_date, report_form)"
+    )
+    conn.execute("CREATE TABLE person (person_id, source_row, gender, uma_umf, spoken_language, canton_of_residence)")
+    conn.execute(
+        "CREATE TABLE relation_mandate_emp (mandate_id TEXT, employee_id TEXT, role TEXT, valid_from TEXT, "
+        "valid_to TEXT, is_active INT, source_row INT)"
+    )
+    conn.executemany("INSERT INTO service_types VALUES (?,?)", [("ST01", "SPF"), ("ST09", "KOB")])
+    conn.executemany(
+        "INSERT INTO mandate (mandate_id,payer_id,service_type_id,service_requester_id,tenant_id) VALUES (?,'P1000',?,'SR','T')",
+        [("SPF1", "ST01"), ("KOB1", "ST09")],
+    )
+    conn.executemany(
+        "INSERT INTO mandate_person (mandate_id,person_id,end_date) VALUES (?,'C1','2026-09-30')",
+        [("SPF1",), ("KOB1",)],
+    )
+    findings = check_masterdata(conn, ["P1000"], date(2026, 10, 18), ["KOB"])
+    assert [f.key for f in findings if f.table == "mandate_person"] == ["SPF1/C1"]
+
+    scalar = 'IF(AND($D4<>"",COUNTIF(reportable_payers,IFERROR(INDEX(Aufträge!$E$4:$E$1999,MATCH($A4,Aufträge!$A$4:$A$1999,0)),""))>0),"x","")'
+    restricted = restrict_reportable_scope(scalar)
+    assert restricted.count(EXCLUDED_SERVICE_TYPES) == 1 and "0,COUNTIF(non_reportable" in restricted
+    assert restrict_reportable_scope(restricted) == restricted
+    counted = 'SUMPRODUCT((COUNTIF(reportable_payers,IFERROR(INDEX(Aufträge!$E$4:$E$1999,MATCH(Betreuungen!$A$4:$A$1998,Aufträge!$A$4:$A$1999,0)),""))>0))'
+    assert ">0)*(COUNTIF(non_reportable_service_types" in restrict_reportable_scope(counted)

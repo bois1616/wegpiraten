@@ -21,6 +21,7 @@ from data_imports.workbook_package import (
     set_cell,
     tag,
 )
+from data_imports.workbook_reporting_scope import restrict_reportable_scope, write_excluded_service_types
 from shared_modules.config import Config
 
 _DIAGNOSTICS = {
@@ -284,6 +285,7 @@ def _repair(package: WorkbookPackage, title: str, definition: tuple[str, ...], r
             ",4,900))",
             f'&IF(AND($D6<>"",NOT(OR($E6="Ja",$E6="Nein")),{scoped})," · Austritt geplant: Ja/Nein fehlt","")&IF(AND($D6<>"",$E6="Nein",$F6="Anderer",$G6="",{scoped})," · Anderer Austrittsgrund ohne Freitext",""),4,900))',
         )
+        prototype[hint] = restrict_reportable_scope(prototype[hint])
     max_row = max(int(re.findall(r"\d+$", name)[0]) for name in cells)
     for column, formula in prototype.items():
         if column == run:
@@ -486,7 +488,9 @@ def _catalog(package: WorkbookPackage, config: Config) -> None:
         title = package.value(old.get(f"J{row}"))
         formula = old[f"L{row}"].findtext(tag("f"), "")
         if row == 39:
-            formula = 'SUMPRODUCT((Betreuungen!$D$4:$D$1998<>"")*(Betreuungen!$E$4:$E$1998="Nein")*(Betreuungen!$F$4:$F$1998="")*(COUNTIF(reportable_payers,IFERROR(INDEX(Aufträge!$E$4:$E$1999,MATCH(Betreuungen!$A$4:$A$1998,Aufträge!$A$4:$A$1999,0)),""))>0))'
+            formula = restrict_reportable_scope(
+                'SUMPRODUCT((Betreuungen!$D$4:$D$1998<>"")*(Betreuungen!$E$4:$E$1998="Nein")*(Betreuungen!$F$4:$F$1998="")*(COUNTIF(reportable_payers,IFERROR(INDEX(Aufträge!$E$4:$E$1999,MATCH(Betreuungen!$A$4:$A$1998,Aufträge!$A$4:$A$1999,0)),""))>0))'
+            )
         if row == 47:
             formula = "SUMPRODUCT((Aufträge!$A$4:$A$1999<>\"\")*(COUNTIFS('Zuordnung MA'!$A$4:$A$2000,Aufträge!$A$4:$A$1999,'Zuordnung MA'!$C$4:$C$2000,\"P\")=0))"
         comment = comments.get(title, "")
@@ -618,6 +622,7 @@ def _catalog(package: WorkbookPackage, config: Config) -> None:
     for index, value in enumerate(("Ja", "Nein", "Unbekannt"), 4):
         set_cell(root, f"O{index}", value)
     set_cell(root, "O2", "Sorgeberechtigung", "21")
+    write_excluded_service_types(package, root, config.reporting.accordix_excluded_service_codes)
     package.add_sheet("Prüfkatalog", root, "check_catalog", fields, len(checks) + 3)
     package.define_name(
         "reportable_payers", f"Prüfkatalog!$M$4:$M${max(4, len(config.reporting.accordix_payer_ids) + 3)}"

@@ -289,7 +289,11 @@ def import_normalized(config: Config, source: Path) -> int:
                     conn.execute("UPDATE mandate SET needs_review=1 WHERE rowid=?", (key,))
         from data_imports.masterdata_checks import check_masterdata
 
-        for issue in check_masterdata(conn, config.reporting.accordix_payer_ids):
+        for issue in check_masterdata(
+            conn,
+            config.reporting.accordix_payer_ids,
+            excluded_service_codes=config.reporting.accordix_excluded_service_codes,
+        ):
             finding(issue.table, issue.key, issue.message, issue.source_row, issue.invariant)
             if issue.table == "mandate":
                 conn.execute("UPDATE mandate SET needs_review=1 WHERE mandate_id=?", (issue.key,))

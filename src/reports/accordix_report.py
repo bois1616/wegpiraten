@@ -79,7 +79,7 @@ ORDER BY p.last_name,p.first_name,m.start_date,b.source_row
 
 
 def _collapse_continuing_cares(
-    conn: sqlite3.Connection, rows: list[dict[str, Any]], payers: list[str]
+    conn: sqlite3.Connection, rows: list[dict[str, Any]], payers: list[str], excluded_codes: list[str]
 ) -> list[dict[str, Any]]:
     """Ein Folgeauftrag erzeugt für dieselbe fortlaufende Betreuung keine zweite Zeile."""
     all_cares = conn.execute("""SELECT b.mandate_id,b.person_id,date(b.start_date),
@@ -89,7 +89,7 @@ def _collapse_continuing_cares(
     by_key = {(r[0], r[1]): r for r in all_cares}
     chosen: dict[tuple[Any, ...], dict[str, Any]] = {}
     for row in rows:
-        if row["payer_id"] not in payers:
+        if row["payer_id"] not in payers or row["service_code"] in excluded_codes:
             continue
         current = by_key.get((row["client_id"], row["person_id"]))
         root = row["client_id"]
@@ -162,7 +162,9 @@ def create_accordix_report(config: Config, reporting_month: str) -> Path:
         )
         column_names = [desc[0] for desc in cursor.description]
         rows = [dict(zip(column_names, row)) for row in cursor.fetchall()]
-        rows = _collapse_continuing_cares(conn, rows, config.reporting.accordix_payer_ids)
+        rows = _collapse_continuing_cares(
+            conn, rows, config.reporting.accordix_payer_ids, config.reporting.accordix_excluded_service_codes
+        )
 
     if not rows:
         logger.warning("Keine aktiven Klient:innen für {} gefunden.", month_str)
