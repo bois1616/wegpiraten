@@ -1,0 +1,55 @@
+# Archive of the V1 → V2 intermediate states, 2026-10-19
+
+Stephan asked to archive every intermediate state and every helper tool of the move from V1
+to V2. The customer workbook in `import/wegpiraten_datenbank.xlsx` is the new baseline.
+
+## Baseline
+
+Stephan moved the working copy from `output/zuordnung_na_2026-10-18/`, saved in Excel at
+13:14, into `import/`. That copy still carried the external Accordix link and 16 `#REF!`
+references left by deleting rows in LibreOffice (order dropdowns, conditional formats in
+Aufträge and Berichte). It also lacked the corrections of 2026-10-19. The baseline was
+therefore regenerated from exactly this file with the last run of
+`tools/update_customer_workbook.py`. The `#REF!` references were repaired from
+`done/wegpiraten_datenbank.xlsx` (11:49).
+
+- All 4,636 input values are identical to the Excel-saved source.
+- No external link and no `#REF!` remain.
+- After a LibreOffice recalculation there are no formula errors.
+- The general review reports 3 technical issues: the Betreuungen row 100 entry A26052/C1000 lies
+  outside the table. It was already present before and is still open.
+- The Excel-saved source is archived as `import/wegpiraten_datenbank_vor_baseline_excel_1314.xlsx`.
+
+## Archived
+
+Archive directory: `archiv/umstellung_datenmodell_2026-10-19/`, which is local and ignored by
+Git. `manifest.json` lists all 213 files with original path, SHA-256 and size. Every moved
+file was verified after the move.
+
+| Content | Origin |
+| --- | --- |
+| All intermediate workbooks, handovers, test runs and findings | `output/` (now empty) |
+| Old source workbook and test import directory | `import/wegpiraten_datenbank_alt.xlsx`, `import/test_umstellung_datenmodell/` |
+| Previously imported workbook versions | `done/wegpiraten_datenbank.xlsx` |
+| SQLite snapshots taken before each import | `data/wegpiraten_vor_import_*.sqlite3` |
+| One-off migration tools | `tools/consolidate_assignments.py`, `group_workbook_inputs.py`, `prepare_masterdata.py`, `mark_ended_assignments.py`, `exclude_accordix_service_types.py`, `update_customer_workbook.py`, `compare_invoice_contexts.py` |
+| Module and test used only by `update_customer_workbook.py` | `src/data_imports/workbook_refinements.py`, `tests/test_workbook_refinements.py` |
+
+Git history keeps the tools as well. Imported timesheets under `done/2026-*` and the live
+database `data/wegpiraten.sqlite3` are operational data and stay in place.
+
+## Kept on purpose
+
+- `tools/excel_pruefung.ps1`: checks any workbook in real Excel and is still needed before
+  handing a workbook back.
+- `tools/create_fake_masterdata.py` with its test: synthetic acceptance data. It depends on
+  `workbook_package`, `workbook_upgrade` and `workbook_layout`, so these modules remain.
+  Their remaining dependencies, `workbook_assignments`, `workbook_reporting_scope`,
+  `workbook_check_comments` and `workbook_review`, remain as well.
+- Rules that run in normal operation remain active:
+  - KOB is excluded from Accordix.
+  - Employees with TS=FALSE are inactive.
+  - Ended mandates need no primary caregiver.
+  - Invoice-run findings.
+
+Validation: `nox` lint/typecheck pass; 72 tests pass after removing the archived test.
