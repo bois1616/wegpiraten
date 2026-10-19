@@ -28,7 +28,19 @@ class LegacyMandateResolver:
         candidates = self._mapping.get(source_id, [])
         if not candidates:
             raise ValueError(f"Keine belegte Auftragszuordnung für {source_id}")
-        return candidates
+        return self._with_successors(candidates)
+
+    def _with_successors(self, ids: list[str]) -> list[str]:
+        """Das Mapping ist eingefroren; Verlängerungen kommen nur über predecessor_mandate_id dazu."""
+        result = list(ids)
+        with sqlite3.connect(self.db_path) as conn:
+            for mid in result:
+                for (successor,) in conn.execute(
+                    "SELECT mandate_id FROM mandate WHERE predecessor_mandate_id=? ORDER BY mandate_id", (mid,)
+                ):
+                    if successor not in result:
+                        result.append(successor)
+        return result
 
     def resolve(self, source_id: str, service_date: date) -> tuple[str, bool]:
         """Gibt Auftrag und Bewilligungsüberschreitung zurück; Mehrdeutigkeit ist ein Fehler."""

@@ -62,6 +62,10 @@ def test_legacy_renewal_dates_overlap_and_unknown(imported: Config) -> None:
     assert resolver.resolve("SA", date(2026, 9, 1)) == ("SA", False)
     with pytest.raises(ValueError):
         resolver.resolve("C9999", date(2026, 9, 1))
+    (Path(imported.structure.prj_root) / "legacy.json").write_text(json.dumps({"C9001": ["A26091"]}))
+    successor = LegacyMandateResolver(imported.get_db_path(), Path(imported.structure.prj_root) / "legacy.json")
+    assert successor.candidate_ids("C9001") == ["A26091", "A26092"]
+    assert successor.resolve("C9001", date(2026, 10, 1)) == ("A26092", False)
     with sqlite3.connect(imported.get_db_path()) as conn:
         conn.execute("UPDATE mandate SET start_date='2026-09-01' WHERE mandate_id='A26092'")
     with pytest.raises(ValueError):
@@ -113,6 +117,12 @@ def test_timesheet_crosses_renewal_boundary_and_file_failure_is_atomic(imported:
     assert count == 0 and bad.exists()
     with sqlite3.connect(imported.get_db_path()) as conn:
         assert conn.execute("SELECT count(*) FROM service_data").fetchone()[0] == 2
+    # Ein Bogen eines anderen Monats bleibt liegen, statt Tagesangaben in den CLI-Monat zu legen.
+    sheet["B12"] = "15"
+    other = importer.source_dir / "other_month.xlsx"
+    workbook.save(other)
+    count, _, _, _ = importer.process_file(other, "2026-08", get_month_period("2026-08"))
+    assert count == 0 and other.exists()
 
 
 def test_twins_use_workbook_order_and_missing_reference_stays_visible(imported: Config) -> None:

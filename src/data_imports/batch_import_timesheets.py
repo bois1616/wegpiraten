@@ -507,9 +507,15 @@ class TimeSheetsImporter:
             return set()
         from shared_modules.assignment_periods import assigned_employees
 
+        try:
+            mandate_ids = self.legacy_resolver.candidate_ids(mandate_id)
+        except (ValueError, OSError):
+            mandate_ids = [mandate_id]
         period = get_month_period(reporting_month)
         with sqlite3.connect(self.db_path) as conn:
-            return assigned_employees(conn, mandate_id, period.start.date(), period.end.date())
+            return set().union(
+                *(assigned_employees(conn, mid, period.start.date(), period.end.date()) for mid in mandate_ids)
+            )
 
     def _determine_row_mapping(self, ws: Worksheet) -> Optional[tuple[RowMapping, bool]]:
         mp = self.profile.row_mapping
@@ -1109,15 +1115,15 @@ class TimeSheetsImporter:
 
         header = self._read_header(ws)
 
-        # C6-Abrechnungsmonat gegen CLI-Monat prüfen
+        # Tagesangaben ohne Monat würden sonst in den CLI-Monat fallen.
         sheet_month_str = to_year_month_str(header.get("reporting_month"))
         if sheet_month_str and sheet_month_str != reporting_month:
             self._record_warning(
                 file_path.name,
                 "Abrechnungsmonat",
-                f"Abrechnungsmonat im Timesheet (C6: {header.get('reporting_month')!r} → {sheet_month_str}) "
-                f"weicht vom CLI-Monat ({reporting_month}) ab. Leistungsdaten werden gegen CLI-Monat geprüft.",
+                f"Übersprungen: Abrechnungsmonat {sheet_month_str} ≠ CLI-Monat {reporting_month}; Datei bleibt im Import.",
             )
+            return 0, file_path, [], reporting_month
 
         mapping = self._determine_row_mapping(ws)
         if mapping is None:
