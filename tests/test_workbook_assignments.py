@@ -220,3 +220,43 @@ def test_report_after_mandate_end_belongs_to_primary_on_last_day() -> None:
     ]
     _assign(report, periods)
     assert (report.employee_id, report.assignment_basis) == ("M1", "Zuordnung MA am letzten Auftragstag")
+
+
+def test_renewal_without_care_row_or_with_other_entry_is_flagged() -> None:
+    conn = sqlite3.connect(":memory:")
+    conn.execute(
+        "CREATE TABLE mandate (mandate_id TEXT, source_row INT, end_date TEXT, payer_id TEXT, "
+        "service_requester_id TEXT, tenant_id TEXT, service_type_id TEXT, allocation TEXT, start_date TEXT, "
+        "predecessor_mandate_id TEXT)"
+    )
+    conn.execute(
+        "CREATE TABLE relation_mandate_emp (mandate_id TEXT, employee_id TEXT, role TEXT, valid_from TEXT, "
+        "valid_to TEXT, is_active INT, source_row INT)"
+    )
+    conn.execute(
+        "CREATE TABLE report (report_id, source_row, mandate_id, due_date, status, completed_date, report_form)"
+    )
+    conn.execute(
+        "CREATE TABLE mandate_person (mandate_id, person_id, source_row, start_date, end_date, is_leaving_reason_planned, leaving_reason, custom_leaving_reason, after_leave_situation)"
+    )
+    conn.execute("CREATE TABLE person (person_id, source_row, gender, uma_umf, spoken_language, canton_of_residence)")
+    conn.execute("CREATE TABLE service_types (service_type_id, code)")
+    conn.executemany(
+        "INSERT INTO mandate (mandate_id,source_row,start_date,end_date,predecessor_mandate_id,payer_id,"
+        "service_requester_id,tenant_id,service_type_id) VALUES (?,?,?,?,?,'P','SR','T','ST')",
+        [("A1", 1, "2026-01-01", "2026-06-30", None), ("A2", 2, "2026-07-01", None, "A1")],
+    )
+    conn.executemany(
+        "INSERT INTO mandate_person (mandate_id,person_id,source_row,start_date,end_date) VALUES (?,?,?,?,?)",
+        [
+            ("A1", "C1", 1, "2026-01-01", None),
+            ("A1", "C2", 2, "2026-01-01", None),
+            ("A1", "C3", 3, "2026-01-01", "2026-03-31"),
+            ("A2", "C1", 4, "2026-07-01", None),
+        ],
+    )
+    findings = check_masterdata(conn, [], today=date(2026, 10, 18))
+    assert [(f.table, f.key, f.invariant) for f in findings if f.invariant in (21, 51)] == [
+        ("mandate_person", "A2/C1", 21),
+        ("mandate", "A2", 51),
+    ]

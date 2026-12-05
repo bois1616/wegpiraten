@@ -188,4 +188,28 @@ def check_masterdata(
             "AND COALESCE(date(NULLIF(b.valid_from,'')),'0001-01-01')<=COALESCE(date(NULLIF(a.valid_to,'')),'9999-12-31')"
         ):
             add("relation_mandate_emp", first, row, f"P-Zeitraum überschneidet sich mit Zeile {second}")
+    for successor, successor_row, predecessor, person, care_start, matched, new_row, new_start in conn.execute(
+        "SELECT m.mandate_id,m.source_row,p.mandate_id,b.person_id,b.start_date,n.person_id,n.source_row,n.start_date "
+        "FROM mandate m JOIN mandate p ON p.mandate_id=m.predecessor_mandate_id "
+        "JOIN mandate_person b ON b.mandate_id=p.mandate_id "
+        "LEFT JOIN mandate_person n ON n.mandate_id=m.mandate_id AND n.person_id=b.person_id "
+        "WHERE m.mandate_id<>'SA' AND (NULLIF(b.end_date,'') IS NULL "
+        "OR (NULLIF(p.end_date,'') IS NOT NULL AND date(b.end_date)>=date(p.end_date)))"
+    ):
+        if matched is None:
+            add(
+                "mandate",
+                successor,
+                successor_row,
+                f"Folgeauftrag ohne Betreuungszeile für {person}, die im Vorgänger {predecessor} weiterläuft",
+                51,
+            )
+        elif parse_db_date(new_start) != parse_db_date(care_start):
+            add(
+                "mandate_person",
+                f"{successor}/{person}",
+                new_row,
+                f"Eintritt weicht vom Vorgänger {predecessor} ab; bei einer Verlängerung bleibt der Eintritt",
+                21,
+            )
     return result

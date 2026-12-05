@@ -463,6 +463,7 @@ version where the entity did not change.
 | 44 | payer `P1000`: digits 1–6 of `application_number` form a real calendar date (`260631002` is not) | error |
 | 49 | an `Abschlussbericht` belongs only to the last mandate in a chain, not to one with a successor | warning |
 | 50 | a mandate or report whose notes start with `ZU PRÜFEN:` carries an imported detail awaiting customer verification | warning |
+| 51 | a mandate with a predecessor has a care row for every child whose care at the predecessor was not ended before the predecessor's end; invariant 21 (entry date carried over) is checked in `check_masterdata` with it | warning |
 
 Invariants 42–44 were added 2026-09-25 and are numbered after 41 in the reporting
 section's sequence; they are listed here because they belong to `mandate`.
