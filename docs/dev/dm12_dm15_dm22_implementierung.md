@@ -63,7 +63,8 @@ widersprüchlicher Anrede wird ebenfalls zur Kundenprüfung markiert. Das ist de
 DM-61 ergänzt die restlichen Workbook-Hinweise.
 
 Nicht berechenbare Rechnungen werden mit Warnung ausgelassen. Erstellbare Rechnungen mit
-Befunden bekommen `PRÜFEN` im Dateinamen und eine entsprechende Spalte in der Übersicht.
+Befunden bekommen ein Kennzeichen in der Spalte «Prüfen» der Übersicht. Seit 2026-12-07 steht
+`PRÜFEN` nicht mehr im Dateinamen; fehlt die Geschäftsnummer, bleibt ihr Feld im Dateinamen leer.
 `Ohne Berechnung` bleibt eine sichtbare Position mit Betrag 0 CHF; keine automatisch erzeugten
 Minuten, keine ST99-Ableitung. Leere Datumscaches (`NaT`) und fehlende Textwerte (`NaN`) werden
 nicht als erfundene Datums- oder AHV-Texte ausgegeben.

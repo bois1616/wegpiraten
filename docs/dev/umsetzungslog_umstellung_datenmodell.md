@@ -10,6 +10,8 @@ einzige Ort, der den aktuellen Stand trägt; die Einträge darunter sind die Beg
 
 The handover continues in English from 2026-10-10; historical entries below keep their language.
 
+- **No `PRÜFEN` in invoice file names 2026-12-07:** at Stephan's request, invoices with findings keep the plain name `{invoice_id}_{from}_{to}_{application_number}_{payer}`; a missing application number leaves its field empty (`__`). The summary column «Prüfen», the log warning and `invoices_befunde.json` are unchanged. Import finding text 42, runbook step 6 and the DM-12 spec updated; new test `test_flagged_invoice_keeps_plain_file_name`. 77 tests and nox pass.
+
 - **Faker acceptance workbook 2026-10-12:** separate ignored output/faker_test_2026-10/wegpiraten_datenbank_faker.xlsx, based on the current 21-sheet input-grouped/direct-comment template. Seed 20261012, 29 documented domain scenarios, 26 mandates/25 children. Customer rows, legacy data, cached values, shared strings, comments, pictures and document metadata removed; dropdown/formula structure retained. Generator tools/create_fake_masterdata.py, Faker dev/test dependency and two reproducibility/domain tests. Own isolated config/DB only. Customer source and production SQLite unchanged.
 
 - **Branch:** `feature/datamodel-v2`; fallback branch/tag `backup/pre-datamodel-v2` / `pre-datamodel-v2` at `e960512`. No push or merge in this session.
@@ -30,7 +32,7 @@ The handover continues in English from 2026-10-10; historical entries below keep
 - **Model attribution:** Codex / GPT-6, exact variant not exposed. No independent Opus/Astra review is claimed. Stephan explicitly authorized implementation.
 - **DM-70 validation:** 38 active tests passed; nox lint/typecheck passed with 0 errors and 0 warnings. Includes month/status selection, P versus S assignment, non-blocking missing/ambiguous references, empty employee files, literal free text, reruns and CLI invocation.
 - **Validation:** 38 tests passed before retirement of three one-off migration tests; 35 active tests passed after cleanup in `.nox/test`; `nox` lint/typecheck including reports passed (0 errors/warnings). Nox test dependency installation previously failed on network access; direct tests passed. All 94 workbook-derived mandate headers match the view; all 53 SCOR checks valid; PDF layout sampled. Windows-specific validation remains open.
-- **Operating scope:** temporary aid until WEGROSE. Customer-maintained XLSX is authoritative; SQLite disposable. Correct findings in XLSX and rebuild. Skip unusable invoices with logged reasons; keep reviewable invoices marked `PRÜFEN`. Current Indexkind also for historical runs. Accordix per Betreuung. Manual `Ohne Berechnung` positions visible at CHF 0.
+- **Operating scope:** temporary aid until WEGROSE. Customer-maintained XLSX is authoritative; SQLite disposable. Correct findings in XLSX and rebuild. Skip unusable invoices with logged reasons; keep reviewable invoices flagged in the summary column «Prüfen» (no longer in the file name since 2026-12-07). Current Indexkind also for historical runs. Accordix per Betreuung. Manual `Ohne Berechnung` positions visible at CHF 0.
 
 ## Eintragsvorlage
 

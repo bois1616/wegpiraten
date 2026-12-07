@@ -201,6 +201,40 @@ def test_invoice_keeps_zero_charge_position_and_skips_unusable_tariff(
     assert not contexts
 
 
+def test_flagged_invoice_keeps_plain_file_name(imported: Config, monkeypatch: MonkeyPatch) -> None:
+    """Befunde markieren die Rechnung nur in der Übersicht, nicht im Dateinamen."""
+    from PyPDF2 import PdfWriter
+
+    from invoices.modules.document_utils import DocumentUtils
+    from invoices.modules.invoice_context import InvoiceContext
+
+    TimeSheetsImporter(imported)
+    with sqlite3.connect(imported.get_db_path()) as conn:
+        conn.execute(
+            """INSERT INTO service_data (mandate_id,employee_id,service_date,service_type,
+            direct_time,reporting_month,allowed_direct_effort) VALUES ('A26091','E9001','2026-09-01','SPF',45,'2026-09',600)"""
+        )
+        conn.execute("UPDATE mandate SET application_number='' WHERE mandate_id='A26091'")
+    pdfs: list[Path] = []
+    contexts: list[InvoiceContext] = []
+
+    def fake_pdf(docx_path: Path, pdf_path: Path, context: InvoiceContext) -> Path:
+        pdfs.append(pdf_path)
+        contexts.append(context)
+        writer = PdfWriter()
+        writer.add_blank_page(width=595, height=842)
+        with pdf_path.open("wb") as handle:
+            writer.write(handle)
+        return pdf_path
+
+    monkeypatch.setattr(DocumentUtils, "docx_to_pdf", staticmethod(fake_pdf))
+    InvoiceProcessor(imported, InvoiceFilter(invoice_month="09.2026")).run()
+    assert len(pdfs) == 1
+    assert contexts[0].data["needs_review"] is True
+    assert "PRÜFEN" not in pdfs[0].name
+    assert pdfs[0].name == "09.2026-A26091_20260901_20260930__P1000.pdf"
+
+
 def test_new_timesheet_can_be_filled_and_imported(imported: Config, monkeypatch: MonkeyPatch) -> None:
     """Erzeugung und Import teilen dieselben konfigurierten Kopfzellen und Minutenbudgets."""
     from time_sheets.modules.time_sheet_factory import TimeSheetFactory
@@ -643,7 +677,7 @@ def test_klientenuebersicht_grid_status_details_and_cli(imported: Config) -> Non
 
 
 def test_invoice_run_reports_only_findings_relevant_for_the_month(imported: Config) -> None:
-    """Ein beendeter Auftrag ohne aktuelle Betreuung wird rückwirkend ohne PRÜFEN abgerechnet."""
+    """Ein beendeter Auftrag ohne aktuelle Betreuung wird rückwirkend ohne Befund abgerechnet."""
     from invoices.modules.invoice_checks import check_invoice_run
 
     TimeSheetsImporter(imported)

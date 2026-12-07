@@ -684,7 +684,8 @@ acceptance remains open, so the checkbox is deliberately not closed.
 
 DM-16.1 implemented: P0 key/FK/mandate/number diagnostics, `PRÜFEN` filename and summary
 markers, warning-only omission of unusable invoices. Full warning parity follows in DM-61;
-DM-16 remains open for final review of coverage. DM-50 runbook rewritten; its review and the
+DM-16 remains open for final review of coverage. Since 2026-12-07 the `PRÜFEN` marker is no
+longer written into invoice file names; the summary column «Prüfen» carries the flag alone. DM-50 runbook rewritten; its review and the
 operator rehearsal remain open. No claim of a production or cloud rehearsal.
 
 ## P1 Should

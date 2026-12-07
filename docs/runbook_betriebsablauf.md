@@ -93,8 +93,9 @@ Der Import ist Bestandteil jedes Neuaufbaus. Pfade kommen aus Config; die alten 
 
    Erwartet: DOCX, Einzel-PDFs, Sammel-PDFs und ZIP-Dateien sowie Rechnungsübersicht mit
    Auftrag, Indexkind und Prüfkennzeichen. Nicht berechenbare Aufträge werden mit Warnung
-   ausgelassen; die Ausgabe ist dann zur Nacharbeit unvollständig. `PRÜFEN`-Dateien werden
-   vor Versand durchgesehen. Zeiten/Tarife, Betrag, Empfänger und Geschäftsnummer kontrollieren.
+   ausgelassen; die Ausgabe ist dann zur Nacharbeit unvollständig. Rechnungen mit Haken in der
+   Spalte «Prüfen» der Übersicht werden vor Versand durchgesehen; die Gründe stehen in
+   `invoices_befunde.json` und im Log. Die Dateinamen tragen keine Markierung. Zeiten/Tarife, Betrag, Empfänger und Geschäftsnummer kontrollieren.
    Eine manuell gesplittete Timesheet-Position `Ohne Berechnung` erscheint mit Wert 0 CHF.
 
    Einzelauftrag: `make invoices MONTH=09.2026 CLIENT=A26001`. Eine C-Nummer filtert alle

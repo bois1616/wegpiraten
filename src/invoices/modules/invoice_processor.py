@@ -542,14 +542,10 @@ class InvoiceProcessor:
                     application_number = safe_str(client_row.get("application_number"))
                     if findings:
                         logger.warning(
-                            "Auftrag {}: Rechnungsdatei als PRÜFEN markiert – {}",
+                            "Auftrag {}: Rechnung in der Übersicht zur Prüfung markiert – {}",
                             client_id,
                             "; ".join(f.message for f in findings),
                         )
-                    if not application_number:
-                        application_number = "PRÜFEN"
-                    elif findings:
-                        application_number = f"PRÜFEN-{application_number}"
                     period_von = period.start.strftime("%Y%m%d")
                     period_bis = period.end.strftime("%Y%m%d")
                     file_stem = f"{invoice_id}_{period_von}_{period_bis}_{application_number}_{payer_obj.key}"

@@ -228,7 +228,7 @@ def import_normalized(config: Config, source: Path) -> int:
         for key, row in conn.execute(
             "SELECT mandate_id,source_row FROM mandate WHERE mandate_id<>'SA' AND COALESCE(application_number,'')=''"
         ):
-            finding("mandate", key, "Geschäftsnummer fehlt; Rechnung wird mit PRÜFEN markiert", row, 42)
+            finding("mandate", key, "Geschäftsnummer fehlt; Rechnung wird in der Übersicht zur Prüfung markiert", row, 42)
         for key, row in conn.execute(
             "SELECT mandate_id,source_row FROM mandate WHERE predecessor_mandate_id=mandate_id"
         ):
