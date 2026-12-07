@@ -92,6 +92,7 @@ def import_normalized(config: Config, source: Path) -> int:
 
     workbook = openpyxl.load_workbook(source, data_only=True)
     frames: dict[str, tuple[pd.DataFrame, int]] = {}
+    sheet_titles: dict[str, str] = {}
     tables = TABLES | {key: value for key, value in OPTIONAL_TABLES.items() if value[1] in config.models}
     try:
         for excel, (_, entity) in tables.items():
@@ -115,6 +116,7 @@ def import_normalized(config: Config, source: Path) -> int:
             if missing:
                 raise ValueError(f"{excel}: erforderliche Spalten fehlen: {missing}")
             frames[excel] = (frame, top + 1)
+            sheet_titles[tables[excel][0]] = sheet.title
     finally:
         workbook.close()
 
@@ -134,6 +136,7 @@ def import_normalized(config: Config, source: Path) -> int:
         logger.warning("{} {} Zeile {}: {}", table, key, row, message)
 
     total = 0
+    counts: dict[str, int] = {}
     with sqlite3.connect(db) as conn:
         # Der Monatslauf beginnt mit einer gelöschten DB. Ein versehentlicher Wiederimport
         # in eine bestehende DB darf keine alten Leistungsdaten an neue Stammdaten hängen.
@@ -196,6 +199,7 @@ def import_normalized(config: Config, source: Path) -> int:
                     tuple(record.values()),
                 )
                 total += 1
+                counts[target] = counts.get(target, 0) + 1
         conn.execute(
             """INSERT INTO mandate (mandate_id, service_type_id, allowed_travel_time,
                      allowed_direct_effort, allowed_indirect_effort, source_row)
@@ -301,9 +305,70 @@ def import_normalized(config: Config, source: Path) -> int:
     out.mkdir(parents=True, exist_ok=True)
     report = out / "stammdaten_befunde.json"
     report.write_text("[" + ",\n".join(f.model_dump_json() for f in findings) + "]", encoding="utf-8")
-    logger.info("Stammdaten importiert: {} Zeilen, {} Befunde ({})", total + 1, len(findings), report)
+    log_path = write_import_log(config, source, counts, sheet_titles, findings)
+    logger.info("Stammdaten importiert: {} Zeilen, {} Befunde ({}, {})", total + 1, len(findings), report, log_path)
     if source.parent.resolve() == config.get_imports_path().resolve():
         done = config.get_done_path()
         done.mkdir(parents=True, exist_ok=True)
         shutil.move(str(source), str(done / source.name))
     return total + 1
+
+
+def write_import_log(
+    config: Config,
+    source: Path,
+    counts: dict[str, int],
+    sheet_titles: dict[str, str],
+    findings: list[MasterdataFinding],
+) -> Path:
+    """Schreibt ein lesbares Importprotokoll (Markdown und Excel) ins Log-Verzeichnis."""
+    log_dir = config.get_log_path()
+    log_dir.mkdir(parents=True, exist_ok=True)
+    now = datetime.now()
+    stamp = now.strftime("%Y-%m-%d_%H-%M-%S")
+    md_path = log_dir / f"stammdaten_import_{stamp}.md"
+    xlsx_path = log_dir / f"stammdaten_import_{stamp}.xlsx"
+    rows = [
+        {
+            "blatt": sheet_titles.get(f.table, f.table),
+            "zeile": f.source_row,
+            "schluessel": f.key,
+            "befund": f.message,
+            "regel": f.invariant,
+        }
+        for f in findings
+    ]
+    lines = [
+        "# Protokoll Stammdaten-Import",
+        "",
+        f"- Zeitpunkt: {now.strftime('%Y-%m-%d %H:%M:%S')}",
+        f"- Quelldatei: {source.name}",
+        f"- Übernommene Zeilen: {sum(counts.values())}",
+        f"- Befunde: {len(findings)}",
+        "",
+        "## Übernommene Zeilen je Blatt",
+        "",
+        "| Blatt | Zeilen |",
+        "|---|---:|",
+        *(f"| {sheet_titles.get(table, table)} | {count} |" for table, count in counts.items()),
+        "",
+        "## Befunde",
+        "",
+    ]
+    if rows:
+        lines += ["| Blatt | Zeile | Schlüssel | Befund | Regel |", "|---|---:|---|---|---:|"]
+        for row in rows:
+            cells = [row["blatt"], row["zeile"], row["schluessel"], row["befund"], row["regel"]]
+            lines.append("| " + " | ".join("-" if c is None else str(c).replace("|", "/") for c in cells) + " |")
+    else:
+        lines.append("Keine Befunde.")
+    md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    summary = pd.DataFrame(
+        [{"blatt": sheet_titles.get(table, table), "zeilen": count} for table, count in counts.items()]
+    )
+    with pd.ExcelWriter(xlsx_path, engine="openpyxl") as writer:
+        pd.DataFrame(rows, columns=["blatt", "zeile", "schluessel", "befund", "regel"]).to_excel(
+            writer, sheet_name="befunde", index=False
+        )
+        summary.to_excel(writer, sheet_name="zeilen_je_blatt", index=False)
+    return md_path

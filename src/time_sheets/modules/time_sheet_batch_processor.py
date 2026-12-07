@@ -35,7 +35,7 @@ class TimeSheetBatchProcessor:
 
         self.output_dir: Path = ensure_dir(prj_root / (structure.output_path or "output"))
         self.template_dir: Path = ensure_dir(prj_root / (structure.template_path or "templates"))
-        self.log_dir: Path = ensure_dir(prj_root / (getattr(structure, "log_path", None) or ".logs"))
+        self.log_dir: Path = ensure_dir(self.config.get_log_path())
 
         data_dir = prj_root / (structure.local_data_path or "data")
         self.db_path: Path = data_dir / self.config.database.sqlite_db_name

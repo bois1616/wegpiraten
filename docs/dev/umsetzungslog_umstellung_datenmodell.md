@@ -50,6 +50,18 @@ Regeln:
 - Keine Personendaten im Log. Aufträge und Kinder mit Nummer nennen, Namen nur, wo das Konzept
   sie schon als Beispiel führt.
 
+## 2026-12-07
+
+- **Log directory and readable masterdata import log** `[Claude Opus]` (Status: done):
+  Stephan asked to rename the log directory from `.logs` to `logs` and to log masterdata imports
+  again in a form fit for the customer; the JSON findings file was only usable internally.
+  `structure.log_path` default and config now `logs`, new `Config.get_log_path()` used by the
+  timesheet import and generation reports, `.gitignore` and test fixture follow. Existing log files
+  moved. `make import-master` now writes `logs/stammdaten_import_<stamp>.md` and `.xlsx`: source
+  file, imported rows per sheet (sheet titles, not table names), every finding with sheet, row, key,
+  message and rule number. `output/stammdaten_befunde.json` stays unchanged for internal use.
+  Runbook step 3 and 5 name the log files. Check: `nox` lint/typecheck clean, `nox -s test` 76/76.
+
 ## 2026-10-12
 
 - **Faker workbook for manual acceptance** `[Codex / GPT-6]`

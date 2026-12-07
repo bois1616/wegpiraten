@@ -56,9 +56,12 @@ Der Import ist Bestandteil jedes Neuaufbaus. Pfade kommen aus Config; die alten 
    make import-master
    ```
 
-   Erwartet: neue Tabellen, Importzählung und `output/stammdaten_befunde.json` (Ausgabepfad
-   gemäss Config). Fehlerhafte Daten werden gewarnt; fachliche Korrektur im Workbook durch
-   den Kunden. Fehlende Tabellen/Spalten oder eine nicht leere DB sind technische Fehler:
+   Erwartet: neue Tabellen, Importzählung, `output/stammdaten_befunde.json` (maschinenlesbar,
+   Ausgabepfad gemäss Config) und das lesbare Importprotokoll
+   `logs/stammdaten_import_<Zeitstempel>.md` bzw. `.xlsx` (Log-Verzeichnis gemäss Config).
+   Das Protokoll nennt Quelldatei, übernommene Zeilen je Blatt und jeden Befund mit Blatt und
+   Zeile; es ist die Fassung für den Kunden. Fehlerhafte Daten werden gewarnt; fachliche
+   Korrektur im Workbook durch den Kunden. Fehlende Tabellen/Spalten oder eine nicht leere DB sind technische Fehler:
    richtige Datei bzw. Schritt 2 prüfen. Die verarbeitete Importdatei wandert nach `done`.
 
 4. **Ausgefüllte Bögen holen.**
@@ -78,7 +81,7 @@ Der Import ist Bestandteil jedes Neuaufbaus. Pfade kommen aus Config; die alten 
 
    Erwartet: Zählung, Sammel-Excel im Output, verarbeitete Bögen in `done`. Ein Bogen mit
    unbekannter/mehrdeutiger Auftragsnummer bleibt unverarbeitet liegen; Fehlerprotokoll nennt
-   Datei und Zeile. Keine Teilzeilen einer solchen Datei werden gespeichert. Leere Bögen
+   Datei und Zeile (`logs/timesheet_import_fehler_<Zeitstempel>.md`/`.xlsx`). Keine Teilzeilen einer solchen Datei werden gespeichert. Leere Bögen
    bleiben ebenfalls liegen. Andere Dateien laufen weiter. Nach Kundenkorrektur gesamten
    Lauf ab Schritt 2 neu aufbauen; keine einzelnen SQLite-Werte fachlich nachpflegen.
 

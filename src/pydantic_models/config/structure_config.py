@@ -13,7 +13,7 @@ class StructureConfig(BaseModel):
         output_path (Optional[str]): Pfad zum Ausgabeverzeichnis (Standard: "output").
         template_path (Optional[str]): Pfad zum Template-Verzeichnis (Standard: "templates").
         tmp_path (Optional[str]): Pfad zum temporären Verzeichnis (Standard: ".tmp").
-        log_path (Optional[str]): Pfad zum Log-Verzeichnis relativ zu prj_root (Standard: ".logs").
+        log_path (Optional[str]): Pfad zum Log-Verzeichnis relativ zu prj_root (Standard: "logs").
         local_data_path (Optional[str]): Pfad zum lokalen Datenverzeichnis (Standard: "data").
         imports_path (Optional[str]): Pfad zum Import-Verzeichnis (Standard: "import").
         done_path (Optional[str]): Pfad zum Done-Verzeichnis (Standard: "done").
@@ -24,7 +24,7 @@ class StructureConfig(BaseModel):
     output_path: Optional[str] = "output"
     template_path: Optional[str] = "templates"
     tmp_path: Optional[str] = ".tmp"
-    log_path: Optional[str] = ".logs"
+    log_path: Optional[str] = "logs"
     local_data_path: Optional[str] = "data"
     imports_path: Optional[str] = "import"
     done_path: Optional[str] = "done"

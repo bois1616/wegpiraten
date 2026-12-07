@@ -163,7 +163,7 @@ class TimeSheetsImporter:
         data_dir = prj_root / (getattr(self.config.structure, "local_data_path", None) or "data")
         self.db_path = data_dir / self.config.database.sqlite_db_name
         self.output_dir = ensure_dir(prj_root / (getattr(self.config.structure, "output_path", None) or "output"))
-        self.log_dir = ensure_dir(prj_root / (getattr(self.config.structure, "log_path", None) or ".logs"))
+        self.log_dir = ensure_dir(self.config.get_log_path())
 
         # Config.get_imports_path/get_done_path lösen relative Angaben gegen
         # prj_root auf. Ein direktes Path(structure.imports_path) würde gegen das

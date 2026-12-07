@@ -337,6 +337,11 @@ class Config:
         prj_root = Path(self.structure.prj_root)
         return prj_root / (self.structure.done_path or "done")
 
+    def get_log_path(self) -> Path:
+        """Gibt das Log-Verzeichnis zurück."""
+        prj_root = Path(self.structure.prj_root)
+        return prj_root / (self.structure.log_path or "logs")
+
     def get_expected_columns(self) -> ExpectedColumnsConfig:
         """
         Gibt die erwarteten Spalten für die Rechnungsverarbeitung zurück,

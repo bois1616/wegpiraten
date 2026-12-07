@@ -30,7 +30,7 @@ def imported(tmp_path: Path, monkeypatch: MonkeyPatch) -> Config:
     data["structure"]["template_path"] = str(root / "templates")
     data["database"]["legacy_mandate_mapping"] = "legacy.json"
     data["logging"] = {"log_level": "WARNING", "log_file": str(tmp_path / "test.log")}
-    for directory in ("data", "import", "done", "output", ".tmp", ".logs", "graphics"):
+    for directory in ("data", "import", "done", "output", ".tmp", "logs", "graphics"):
         (tmp_path / directory).mkdir()
     path = tmp_path / "config.yaml"
     path.write_text(yaml.safe_dump(data))
@@ -663,3 +663,14 @@ def test_invoice_run_reports_only_findings_relevant_for_the_month(imported: Conf
         (48, "KJA-Geschäftsnummer 260101001 in diesem Rechnungslauf auch bei A26093"),
     ]
     assert [f.invariant for f in findings["A26093"]] == [48]
+
+
+def test_masterdata_import_writes_readable_log(imported: Config) -> None:
+    """Der Stammdaten-Import hinterlässt ein lesbares Protokoll im Log-Verzeichnis."""
+    md_logs = list(imported.get_log_path().glob("stammdaten_import_*.md"))
+    assert len(md_logs) == 1
+    text = md_logs[0].read_text(encoding="utf-8")
+    assert "# Protokoll Stammdaten-Import" in text
+    assert "- Quelldatei: master.xlsx" in text
+    assert "## Befunde" in text
+    assert md_logs[0].with_suffix(".xlsx").exists()

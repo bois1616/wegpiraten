@@ -4,7 +4,7 @@ structure:
   output_path: output
   template_path: templates
   tmp_path: .tmp
-  log_path: .logs
+  log_path: logs
   local_data_path: data
   imports_path: import
   done_path: done
