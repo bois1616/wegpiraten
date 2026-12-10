@@ -15,6 +15,7 @@
 #   make klientenuebersicht MONTH=2026-10                Berichtsraster Standjahr und Folgejahr (Excel)
 #   make accordix      MONTH=2026-02                    Accordix-Leistungsmeldung (ambulant) erstellen
 #   make validate                                       Konfiguration prüfen
+#   make clear                                          data/ output/ done/ logs/ nach tmp/ sichern und leeren
 #
 # MONTH wird beim ersten Aufruf in .month gespeichert und für Folgeaufrufe
 # als Default verwendet. Ein neues MONTH= überschreibt den gespeicherten Wert.
@@ -24,8 +25,9 @@
 -include .tsdir
 
 CLI := .venv/bin/wegpiraten
+CLEAR_DIRS := data output done logs
 
-.PHONY: help invoices timesheets import-master fetch-master fetch-timesheets import-sheets report terminliste klientenuebersicht accordix validate _require-month _save-month _require-tsdir _save-tsdir
+.PHONY: help invoices timesheets import-master fetch-master fetch-timesheets import-sheets report terminliste klientenuebersicht accordix validate clear _require-month _save-month _require-tsdir _save-tsdir
 
 help:
 	@echo ""
@@ -45,6 +47,7 @@ help:
 	@echo "  make klientenuebersicht MONTH=2026-10                Berichtsraster Standjahr und Folgejahr (Excel)"
 	@echo "  make accordix      MONTH=2026-02                    Accordix-Leistungsmeldung (ambulant) erstellen"
 	@echo "  make validate                                       Konfiguration prüfen"
+	@echo "  make clear                                          data/ output/ done/ logs/ nach tmp/ sichern und leeren"
 	@echo ""
 	@echo "  MONTH wird zwischen Aufrufen in .month gespeichert (kein erneutes Angeben nötig)."
 	@echo "  TSDIR wird zwischen Aufrufen in .tsdir gespeichert (relativ zum Proton-Basis-Ordner)."
@@ -83,6 +86,19 @@ accordix: _require-month _save-month
 
 validate:
 	$(CLI) validate
+
+# Gelöscht wird erst, wenn das Archiv geschrieben ist (set -e).
+clear:
+	@set -e; \
+	dirs=""; for d in $(CLEAR_DIRS); do if [ -d $$d ]; then dirs="$$dirs $$d"; fi; done; \
+	if [ -z "$$dirs" ] || [ -z "$$(find $$dirs -mindepth 1 -print -quit)" ]; then \
+		echo "Nichts zu löschen."; exit 0; \
+	fi; \
+	mkdir -p tmp; \
+	archive=tmp/$$(date +%Y%m%d-%H%M%S).tar.gz; \
+	tar -czf $$archive $$dirs; \
+	find $$dirs -mindepth 1 -delete; \
+	echo "Gesichert in $$archive, geleert:$$dirs"
 
 _require-month:
 	@test -n "$(MONTH)" || (echo "Fehler: MONTH nicht gesetzt. Beispiel: make $(MAKECMDGOALS) MONTH=2026-02" && exit 1)

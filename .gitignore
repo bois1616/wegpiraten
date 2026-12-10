@@ -17,6 +17,7 @@ wheels/
 # Eigene temp Dateien
 .tmp/
 logs/
+tmp/
 output/
 import/
 done/
