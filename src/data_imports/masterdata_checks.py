@@ -31,6 +31,10 @@ def kja_number_problem(number: str) -> tuple[str, int] | None:
     return None
 
 
+def _display_date(iso: str) -> str:
+    return date.fromisoformat(iso).strftime("%d.%m.%Y")
+
+
 def check_masterdata(
     conn: sqlite3.Connection,
     payer_ids: list[str],
@@ -61,21 +65,31 @@ def check_masterdata(
         (current_day.isoformat(), current_day.isoformat()),
     ):
         add("relation_mandate_emp", key, row, "Mitarbeiter inaktiv (TS=FALSCH): Zuordnung beenden und neu zuordnen")
-    for key, row, count in conn.execute(
-        "SELECT m.mandate_id,m.source_row,(SELECT count(*) FROM relation_mandate_emp r "
+    # Ein Auftrag, der erst künftig beginnt, braucht heute noch keine primäre Betreuungsperson.
+    for key, row, start, count, next_primary in conn.execute(
+        "SELECT m.mandate_id,m.source_row,date(m.start_date),(SELECT count(*) FROM relation_mandate_emp r "
         f"WHERE r.mandate_id=m.mandate_id AND r.role='P' AND NOT {inactive} AND "
         + assignment_window_sql()
-        + ") FROM mandate m WHERE m.mandate_id<>'SA' AND (NULLIF(m.end_date,'') IS NULL OR date(m.end_date)>=date(?))",
-        (current_day.isoformat(), current_day.isoformat(), current_day.isoformat()),
+        + "),(SELECT min(date(r.valid_from)) FROM relation_mandate_emp r "
+        f"WHERE r.mandate_id=m.mandate_id AND r.role='P' AND NOT {inactive} AND COALESCE(r.is_active,1)=1 "
+        "AND date(r.valid_from)>date(?)) FROM mandate m WHERE m.mandate_id<>'SA' "
+        "AND (NULLIF(m.end_date,'') IS NULL OR date(m.end_date)>=date(?)) "
+        "AND (NULLIF(m.start_date,'') IS NULL OR date(m.start_date)<=date(?))",
+        (current_day.isoformat(),) * 5,
     ):
-        if count != 1:
+        if count > 1:
+            add("mandate", key, row, "Mehrere primäre Betreuungspersonen", 41)
+        elif count == 0 and next_primary:
+            since = f" seit {_display_date(start)}" if start else ""
             add(
                 "mandate",
                 key,
                 row,
-                "Keine primäre Betreuungsperson" if count == 0 else "Mehrere primäre Betreuungspersonen",
+                f"Auftrag läuft{since}, primäre Betreuungsperson erst ab {_display_date(next_primary)}",
                 41,
             )
+        elif count == 0:
+            add("mandate", key, row, "Keine primäre Betreuungsperson", 41)
     for key, row, mandate, due, status, completed, form in conn.execute(
         "SELECT report_id,source_row,mandate_id,due_date,status,completed_date,report_form FROM report"
     ):

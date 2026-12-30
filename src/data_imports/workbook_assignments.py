@@ -16,15 +16,26 @@ def ended_condition(end: str) -> str:
     return f"AND(ISNUMBER({end}),{end}<TODAY())"
 
 
+def future_condition(start: str) -> str:
+    """Ein erst künftig beginnender Auftrag braucht heute noch keine primäre Betreuungsperson."""
+    return f"AND(ISNUMBER({start}),{start}>TODAY())"
+
+
 def open_mandates_factor(end_range: str) -> str:
     """SUMPRODUCT-Faktor, der Aufträge mit vergangenem Ende ausschliesst."""
     return f"(1-ISNUMBER({end_range})*({end_range}<TODAY()))"
 
 
-def primary_check_formula(end_range: str, primary_range: str) -> str:
+def started_mandates_factor(start_range: str) -> str:
+    """SUMPRODUCT-Faktor, der Aufträge mit künftigem Beginn ausschliesst."""
+    return f"(1-ISNUMBER({start_range})*({start_range}>TODAY()))"
+
+
+def primary_check_formula(end_range: str, primary_range: str, start_range: str | None = None) -> str:
     """Zählt laufende Aufträge ohne heute gültige primäre Betreuungsperson."""
+    started = f"*{started_mandates_factor(start_range)}" if start_range else ""
     return (
-        f'SUMPRODUCT((Aufträge!$A$4:$A$1999<>"")*{open_mandates_factor(end_range)}'
+        f'SUMPRODUCT((Aufträge!$A$4:$A$1999<>"")*{open_mandates_factor(end_range)}{started}'
         f"*(COUNTIF({primary_range},Aufträge!$A$4:$A$1999)=0))"
     )
 
@@ -154,6 +165,60 @@ def mark_ended_mandates_not_applicable(package: WorkbookPackage) -> int:
                 f"F{cell_ref[1:]}",
                 primary_check_formula(
                     f"Aufträge!${end_column}$4:${end_column}$1999", f"'Zuordnung MA'!${primary}$4:${primary}$2000"
+                ),
+                cell_map(catalog)[f"F{cell_ref[1:]}"].get("s", "26"),
+                True,
+            )
+    package.save_sheet("Prüfkatalog", catalog)
+    return changed
+
+
+def mark_future_mandates_not_applicable(package: WorkbookPackage) -> int:
+    """Stellt eine vorhandene Mappe um: künftige Aufträge zeigen «n.a.» statt «fehlt»."""
+    path, table = package.table(RELATION)
+    left, top, _, _ = range_boundaries(table.get("ref", ""))
+    assert left and top
+    names = [column.get("name", "") for column in table.findall("m:tableColumns/m:tableColumn", NS)]
+    letter = {name: get_column_letter(left + index) for index, name in enumerate(names)}
+    check, start, end = letter["role_check"], letter["mandate_start"], letter["mandate_end"]
+    root = package.read_sheet("Zuordnung MA")
+    expand_shared_formulas(root)
+    cells = cell_map(root)
+    changed = 0
+    for row in range(top + 1, 2001):
+        formula = cells[f"{check}{row}"].find(tag("f")) if f"{check}{row}" in cells else None
+        ended = ended_condition(f"${end}{row}")
+        future = future_condition(f"${start}{row}")
+        text = formula.text or "" if formula is not None else ""
+        if formula is None or future in text or f"IF({ended}," not in text:
+            continue
+        formula.text = text.replace(f"IF({ended},", f"IF(OR({ended},{future}),", 1)
+        changed += 1
+    column = table.findall("m:tableColumns/m:tableColumn", NS)[names.index("role_check")]
+    node = column.find(tag("calculatedColumnFormula"))
+    first = cells[f"{check}{top + 1}"].find(tag("f")) if f"{check}{top + 1}" in cells else None
+    if node is not None and first is not None:
+        node.text = first.text
+    package.put_table(path, table)
+    package.save_sheet("Zuordnung MA", root)
+
+    _, mandate = package.table("mandate")
+    mandate_left = range_boundaries(mandate.get("ref", ""))[0]
+    assert mandate_left
+    mandate_names = [column.get("name", "") for column in mandate.findall("m:tableColumns/m:tableColumn", NS)]
+    end_column = get_column_letter(mandate_left + mandate_names.index("end_date"))
+    start_column = get_column_letter(mandate_left + mandate_names.index("start_date"))
+    primary = letter["primary_mandate_id"]
+    catalog = package.read_sheet("Prüfkatalog")
+    for cell_ref, cell in cell_map(catalog).items():
+        if cell_ref.startswith("D") and package.value(cell) == PRIMARY_CHECK_TITLE:
+            set_cell(
+                catalog,
+                f"F{cell_ref[1:]}",
+                primary_check_formula(
+                    f"Aufträge!${end_column}$4:${end_column}$1999",
+                    f"'Zuordnung MA'!${primary}$4:${primary}$2000",
+                    f"Aufträge!${start_column}$4:${start_column}$1999",
                 ),
                 cell_map(catalog)[f"F{cell_ref[1:]}"].get("s", "26"),
                 True,
