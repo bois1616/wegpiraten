@@ -14,6 +14,7 @@ from data_imports.workbook_assignments import (
     PRIMARY_CHECK_TITLE,
     freeze_assignment_end_dates,
     mark_ended_mandates_not_applicable,
+    mark_future_mandates_not_applicable,
 )
 from data_imports.workbook_package import WorkbookPackage, tag
 
@@ -296,3 +297,51 @@ def test_primary_caregiver_check_respects_future_mandate_start() -> None:
         ("GAP", "Auftrag läuft seit 01.12.2026, primäre Betreuungsperson erst ab 01.01.2027"),
         ("NONE", "Keine primäre Betreuungsperson"),
     ]
+
+
+def test_future_mandates_show_not_applicable(tmp_path: Path) -> None:
+    source = tmp_path / "source.xlsx"
+    workbook = Workbook()
+    assignments = workbook.active
+    assert assignments is not None
+    assignments.title = "Zuordnung MA"
+    assignments.append(["Beschreibung"])
+    assignments.append(["Auftrag", "Mitarbeiter", "Rolle", "Beginn", "Ende", "Prüfung", "Primär"])
+    assignments.append(
+        ["mandate_id", "employee_id", "role", "mandate_start", "mandate_end", "role_check", "primary_mandate_id"]
+    )
+    assignments.append(
+        [
+            "A1",
+            "M1",
+            "P",
+            None,
+            None,
+            '=IF($A4="","",IF(AND(ISNUMBER($E4),$E4<TODAY()),"n.a.",IF(1=0,"fehlt","ok")))',
+            "",
+        ]
+    )
+    assignments.add_table(Table(displayName="relation_mandate_emp", ref="A3:G4"))
+    mandates = workbook.create_sheet("Aufträge")
+    mandates.append(["Beschreibung"])
+    mandates.append(["Auftrag", "Beginn", "Ende"])
+    mandates.append(["mandate_id", "start_date", "end_date"])
+    mandates.append(["A1", None, None])
+    mandates.add_table(Table(displayName="mandate", ref="A3:C4"))
+    catalog = workbook.create_sheet("Prüfkatalog")
+    catalog["D5"] = PRIMARY_CHECK_TITLE
+    catalog["F5"] = "=0"
+    workbook.save(source)
+
+    package = WorkbookPackage(source)
+    assert mark_future_mandates_not_applicable(package) == 1
+    assert mark_future_mandates_not_applicable(package) == 0
+    destination = tmp_path / "patched.xlsx"
+    package.write(destination)
+
+    result = load_workbook(destination)
+    assert result["Zuordnung MA"]["F4"].value == (
+        '=IF($A4="","",IF(OR(AND(ISNUMBER($E4),$E4<TODAY()),AND(ISNUMBER($D4),$D4>TODAY())),"n.a.",'
+        'IF(1=0,"fehlt","ok")))'
+    )
+    assert "(1-ISNUMBER(Aufträge!$B$4:$B$1999)*(Aufträge!$B$4:$B$1999>TODAY()))" in result["Prüfkatalog"]["F5"].value
