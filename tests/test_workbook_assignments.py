@@ -260,3 +260,39 @@ def test_renewal_without_care_row_or_with_other_entry_is_flagged() -> None:
         ("mandate_person", "A2/C1", 21),
         ("mandate", "A2", 51),
     ]
+
+
+def test_primary_caregiver_check_respects_future_mandate_start() -> None:
+    """Künftige Aufträge brauchen heute keine P; eine spätere P wird mit Datum benannt."""
+    conn = sqlite3.connect(":memory:")
+    conn.execute(
+        "CREATE TABLE mandate (mandate_id TEXT, source_row INT, end_date TEXT, payer_id TEXT, "
+        "service_requester_id TEXT, tenant_id TEXT, service_type_id TEXT, allocation TEXT, start_date TEXT, "
+        "predecessor_mandate_id TEXT)"
+    )
+    conn.execute(
+        "CREATE TABLE relation_mandate_emp (mandate_id TEXT, employee_id TEXT, role TEXT, valid_from TEXT, "
+        "valid_to TEXT, is_active INT, source_row INT)"
+    )
+    conn.execute(
+        "CREATE TABLE report (report_id, source_row, mandate_id, due_date, status, completed_date, report_form)"
+    )
+    conn.execute(
+        "CREATE TABLE mandate_person (mandate_id, person_id, source_row, start_date, end_date, is_leaving_reason_planned, leaving_reason, custom_leaving_reason, after_leave_situation)"
+    )
+    conn.execute("CREATE TABLE person (person_id, source_row, gender, uma_umf, spoken_language, canton_of_residence)")
+    conn.execute("CREATE TABLE service_types (service_type_id, code)")
+    conn.executemany(
+        "INSERT INTO mandate (mandate_id,source_row,start_date,end_date,payer_id,service_requester_id,tenant_id,"
+        "service_type_id) VALUES (?,?,?,'2027-12-31','P','SR','T','ST')",
+        [("FUTURE", 1, "2027-01-01"), ("GAP", 2, "2026-12-01"), ("NONE", 3, "2026-12-01")],
+    )
+    conn.executemany(
+        "INSERT INTO relation_mandate_emp VALUES (?,'M1','P','2027-01-01','2027-12-31',1,?)",
+        [("FUTURE", 1), ("GAP", 2)],
+    )
+    findings = check_masterdata(conn, [], today=date(2026, 12, 30))
+    assert [(f.key, f.message) for f in findings if f.invariant == 41] == [
+        ("GAP", "Auftrag läuft seit 01.12.2026, primäre Betreuungsperson erst ab 01.01.2027"),
+        ("NONE", "Keine primäre Betreuungsperson"),
+    ]

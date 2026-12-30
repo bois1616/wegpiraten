@@ -1,5 +1,6 @@
 """Importiert das neue Workbook in die wegwerfbare Arbeitsdatenbank."""
 
+import re
 import shutil
 import sqlite3
 from datetime import datetime
@@ -76,6 +77,24 @@ FOREIGN_KEYS: dict[str, list[tuple[str, str, str, int | None]]] = {
 }
 
 
+# Kennungen wie A26083/C1100 und die Rolle P/S vergleicht Excel ohne Gross-/Kleinschreibung.
+_CODE = re.compile(r"[A-Za-z]{1,3}[0-9]+")
+_ROLES = {"p": "P", "s": "S"}
+
+
+def normalize_codes(record: dict[str, Any]) -> dict[str, Any]:
+    """Vereinheitlicht Kennungen und Rolle so, wie Excel sie vergleicht."""
+    for name, value in record.items():
+        if not isinstance(value, str):
+            continue
+        text = value.strip()
+        if name == "role" and text.casefold() in _ROLES:
+            record[name] = _ROLES[text.casefold()]
+        elif name.endswith("_id") and name != "family_id" and _CODE.fullmatch(text):
+            record[name] = text.upper()
+    return record
+
+
 class MasterdataFinding(BaseModel):
     """Ein nachbearbeitbarer Datenbefund mit Tabellen- und Zeilenbezug."""
 
@@ -135,6 +154,15 @@ def import_normalized(config: Config, source: Path) -> int:
         findings.append(MasterdataFinding(table=table, key=key, message=message, source_row=row, invariant=invariant))
         logger.warning("{} {} Zeile {}: {}", table, key, row, message)
 
+    from data_imports.workbook_integrity import check_workbook_integrity
+
+    table_keys = {
+        excel: [str(f.excel_column) for f in config.models[entity].fields if f.primary_key]
+        for excel, (_, entity) in tables.items()
+    }
+    for issue in check_workbook_integrity(source, table_keys):
+        finding(tables[issue.table][0], issue.key, issue.message, issue.source_row)
+
     total = 0
     counts: dict[str, int] = {}
     with sqlite3.connect(db) as conn:
@@ -164,7 +192,7 @@ def import_normalized(config: Config, source: Path) -> int:
                 if not any(value not in (None, "") for value in mapped.values()):
                     continue
                 try:
-                    record = row_model.model_validate(mapped).model_dump()
+                    record = normalize_codes(row_model.model_validate(mapped).model_dump())
                 except ValidationError as exc:
                     finding(target, "?", f"Typfehler, Zeile ausgelassen: {exc.error_count()} Felder", number)
                     continue
